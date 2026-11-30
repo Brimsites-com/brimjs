@@ -17,7 +17,7 @@ const project = defineContentType({
     { name: "location", label: "Location", type: "text" },
     { name: "year", label: "Year", type: "number" },
     { name: "story", label: "Story", type: "richtext" },
-    { name: "content", label: "Content", type: "blocks", blocks: ["richtext", "image", "button"] },
+    { name: "content", label: "Content", type: "blocks", blocks: ["richtext", "image", "button", "code", "quote"] },
   ],
 });
 
@@ -50,7 +50,13 @@ const product = defineContentType({
 });
 
 // A list the owner keeps: materials are items, renamed and added in Content or straight from a product.
-const material = defineVocabulary({ key: "material", label: "Materials", singular: "Material", slug: "materials", fields: [] });
+const material = defineVocabulary({
+  key: "material",
+  label: "Materials",
+  singular: "Material",
+  slug: "materials",
+  fields: [],
+});
 
 // Articles: Brim adds their description, image, date, author and tags, and tells search engines about them.
 const post = defineContentType({

@@ -167,6 +167,10 @@ function editorRedirect(pathname: string): Response {
  * A floating "Edit this page" button on every page someone who may edit opens in the browser (anyone on the dev
  * server, a signed-in user on the live site), so nobody has to know the editor's address. Not inside the editor's
  * own frame (the browser says it draws a frame), and never for visitors or in a static copy.
+ *
+ * It sits at the bottom centre and keeps out of the way: it slides away while the page is scrolled down and comes
+ * back when it is scrolled up, when the pointer nears the bottom edge, at the end of the page, or when it takes the
+ * keyboard focus. Without its script (a site's CSP) it simply stays.
  */
 async function withEditButton(response: Response, request: Request, pathname: string): Promise<Response> {
   const type = response.headers.get("content-type") ?? "";
@@ -174,12 +178,7 @@ async function withEditButton(response: Response, request: Request, pathname: st
   if (request.headers.get("sec-fetch-dest") === "iframe") return response;
   const html = await response.text();
   const page = normalizePagePath(pathname);
-  const button =
-    `<a href="/admin/edit${page === "/" ? "" : page}" data-brim-edit-button ` +
-    `style="position:fixed;right:20px;bottom:20px;z-index:2147483647;display:inline-flex;align-items:center;gap:8px;` +
-    `padding:10px 16px;border-radius:999px;background:#18181b;color:#fff;font:600 14px/1 system-ui,sans-serif;` +
-    `text-decoration:none;box-shadow:0 6px 24px rgba(0,0,0,.25)" title="Only you see this: open this page in the editor">` +
-    `<span aria-hidden="true">✎</span> Edit this page</a>`;
+  const button = `<a href="/admin/edit${page === "/" ? "" : page}" data-brim-edit-button title="Only you see this: open this page in the editor">${EDIT_ICON}<span>Edit this page</span></a>${EDIT_BUTTON_STYLE}${EDIT_BUTTON_SCRIPT}`;
   const body = html.includes("</body>")
     ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${button}</body>`)
     : html + button;
@@ -187,3 +186,32 @@ async function withEditButton(response: Response, request: Request, pathname: st
   headers.delete("content-length");
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
+
+const EDIT_ICON =
+  '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+// Its own look, whatever the site's CSS: every rule is scoped to the button and marked important where a site's
+// global styles for links could reach it.
+const EDIT_BUTTON_STYLE = `<style>
+[data-brim-edit-button]{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:2147483647;
+display:inline-flex!important;align-items:center;gap:8px;padding:10px 18px 10px 15px;border-radius:999px;
+background:rgba(24,24,27,.86);color:#fff!important;font:600 14px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;
+text-decoration:none!important;border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 30px rgba(0,0,0,.28),0 1px 2px rgba(0,0,0,.2);
+-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);
+transform:translate(-50%,0);opacity:1;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s ease,background .15s ease}
+[data-brim-edit-button]:hover{background:rgba(24,24,27,.96)}
+[data-brim-edit-button]:focus-visible{outline:2px solid #ff6928;outline-offset:3px}
+[data-brim-edit-button][data-hidden]{transform:translate(-50%,calc(100% + 40px));opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){[data-brim-edit-button],[data-brim-edit-button][data-hidden]{transition:opacity .15s ease;transform:translate(-50%,0)}}
+@media print{[data-brim-edit-button]{display:none!important}}
+</style>`;
+
+// Hidden while the page is read downwards; shown again when it is wanted.
+const EDIT_BUTTON_SCRIPT = `<script>(()=>{const b=document.querySelector("[data-brim-edit-button]");if(!b)return;
+const toolbar=document.querySelector("astro-dev-toolbar");if(toolbar)b.style.bottom="calc(64px + env(safe-area-inset-bottom,0px))";
+let last=scrollY,shown=true;const show=v=>{if(v===shown)return;shown=v;v?b.removeAttribute("data-hidden"):b.setAttribute("data-hidden","")};
+const atEnd=()=>innerHeight+scrollY>=document.documentElement.scrollHeight-80;
+addEventListener("scroll",()=>{const y=scrollY,d=y-last;if(Math.abs(d)<6)return;last=y;
+show(d<0||y<80||atEnd()||b.matches(":focus-visible"))},{passive:true});
+addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&e.clientY>innerHeight-110)show(true)},{passive:true});
+b.addEventListener("focus",()=>show(true))})();</script>`;

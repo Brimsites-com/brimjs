@@ -2,6 +2,7 @@ import { type LocaleConfig, readItemPath } from "../server/locales.ts";
 import { checkItemPath, isSlug } from "./item-path.ts";
 import type { BlockLayout } from "./block-layout.ts";
 import type { FieldsData, Typed } from "./field-types.ts";
+import { blockDefinitions } from "../blocks/schemas/index.ts";
 import type { PageComponent } from "./page-templates.ts";
 
 export type FieldType =
@@ -21,6 +22,9 @@ export type FieldType =
   | "keyvalue"
   | "reference";
 
+/** The shape of a site block's name (see site-blocks.ts). */
+const SITE_BLOCK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+
 /** What the owner can stack in a `blocks` field: rich text, and Brim's blocks that need nothing from the page's code. */
 export const BLOCK_TYPES = [
   "richtext",
@@ -32,9 +36,13 @@ export const BLOCK_TYPES = [
   "accordion",
   "divider",
   "map",
+  "code",
 ] as const;
 
 export type BlockType = (typeof BLOCK_TYPES)[number];
+
+/** A block a field may offer: one of Brim's, or one the site declares in `src/blocks/index.ts` (by its name). */
+export type OfferedBlock = BlockType | (string & {});
 
 /**
  * One block of a `blocks` field: an id of its own, its kind, its value (rich text, or the block's settings) and how it
@@ -42,7 +50,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
  */
 export interface BlockEntry {
   id: string;
-  type: BlockType;
+  type: OfferedBlock;
   value: Record<string, unknown>;
   layout?: BlockLayout;
 }
@@ -77,8 +85,11 @@ export interface ContentField {
   options?: SelectOption[];
   /** Shown under the field in the editor. */
   help?: string;
-  /** The blocks a `blocks` field offers, in the order the editor lists them; all of `BLOCK_TYPES` when left out. */
-  blocks?: BlockType[];
+  /**
+   * The blocks a `blocks` field offers, in the order the editor lists them: Brim's (`BLOCK_TYPES`) and the site's own
+   * (`src/blocks/index.ts`) by name. All of both when left out.
+   */
+  blocks?: OfferedBlock[];
   /**
    * For a `reference` field: the key of the content type (often a vocabulary) whose items it points at, e.g.
    * `"category"`. The item keeps the slug of the item it points at (`"ceramica"`), or a list of slugs with `multiple`.
@@ -287,7 +298,13 @@ export function defineContentType<const Fields extends readonly ContentFieldInpu
       throw new Error(
         `Blocks field "${field.name}" in "${type.key}" is arranged on the item's page: give the type a component.`,
       );
-    const unknown = field.blocks?.find((block) => !BLOCK_TYPES.includes(block));
+    // A name that is not one of Brim's blocks may be one of the site's, checked once both are read (site-blocks.ts).
+    // Brim's blocks that need the page's code (a listing, a form…) are never offered, whatever the name looks like.
+    const unknown = field.blocks?.find(
+      (block) =>
+        !(BLOCK_TYPES as readonly string[]).includes(block) &&
+        (!SITE_BLOCK_NAME.test(block) || Object.hasOwn(blockDefinitions, block)),
+    );
     if (unknown)
       throw new Error(`Field "${field.name}" in "${type.key}" offers "${unknown}", which is not a block it can hold.`);
     names.add(field.name);

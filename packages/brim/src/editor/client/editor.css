@@ -1053,6 +1053,17 @@ html[data-brim-resizing] .brim-frame-handle .brim-frame-handle__grip {
     box-shadow 0.2s;
 }
 
+/* Code: monospace, its lines as written (long ones scroll), tab stops of two. */
+.field-input--code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 2;
+  resize: vertical;
+}
+
 .field-input:focus {
   outline: none;
   border-color: var(--ring);

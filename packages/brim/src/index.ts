@@ -37,6 +37,13 @@ export { type QueryRules, composeQueryRules } from "./server/query-params.ts";
 export { toNodeMiddleware } from "./server/node.ts";
 export type { LocaleConfig } from "./server/locales.ts";
 export { blockDefinitions } from "./blocks/schemas/index.ts";
+export {
+  type BlockField,
+  type BlockFieldType,
+  type BlockInput,
+  type SiteBlock,
+  defineBlock,
+} from "./blocks/site-blocks.ts";
 export { iconNames } from "./blocks/data/icons.ts";
 export { IconLibrary, type Icon, type IconPack, type IconsOptions } from "./icons/library.ts";
 export type { BlockDefinition, BlockSchema, Fieldset, SchemaProperty } from "./blocks/types.ts";
@@ -44,6 +51,7 @@ export {
   BLOCK_TYPES,
   type BlockEntry,
   type BlockType,
+  type OfferedBlock,
   type ContentField,
   type ContentFieldInput,
   type ContentTypeInput,

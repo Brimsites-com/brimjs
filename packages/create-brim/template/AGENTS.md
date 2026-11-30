@@ -20,8 +20,10 @@ This is an Astro site made editable with Brim.js. Read `README.md` for the layou
   label or make it required. SEO titles, descriptions and preview images are each page's own settings.
 - Colors come from the `--brim-theme-*` variables in `src/styles/global.css`.
 - The body of an item with a page (article, project, service) is a `blocks` field drawn with `<Blocks>`, so the owner
-  adds images, galleries, buttons and videos between paragraphs. `richtext` is for text that stays text (a summary, a
-  bio): mark it `// text only`. Changing a `richtext` body to `blocks` later is safe: its texts become the first block.
+  adds images, galleries, buttons, videos and code between paragraphs. A part the site repeats inside such bodies (a
+  callout, a quote card) is a block of the site's own: `defineBlock` in `src/blocks/index.ts`. `richtext` is for text
+  that stays text (a summary, a bio): mark it `// text only`. Changing a `richtext` body to `blocks` later is safe: its
+  texts become the first block.
 - The emails the site sends (the owner's email for a form message) are written in `src/emails.ts`:
   `export const emails = defineEmails({ form: (email) => ({ subject, html: html\`…\` }) })` from `@brimsites/brimjs`, inline
   styles only; see it at `/admin/api/emails/form`. The same file can write the emails people get about their access

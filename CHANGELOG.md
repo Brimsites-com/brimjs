@@ -4,6 +4,27 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.3.0
+
+### Added
+
+- **A code block**: `code` joins the blocks of a `blocks` field (and `<Code>` the components), so an article can show
+  code. The owner pastes it in a monospace box in the side panel (Tab indents), picks its language and may name its
+  file; Shiki, the highlighter Astro uses, colours it when the page is drawn, with no JavaScript in the page. `theme`
+  picks the Shiki theme where the code places it, `brim({ code: { theme } })` for the whole site; the box is the
+  site's CSS on `.brim-code`. AI apps write code into articles as a `code` block, never as rich text.
+- **Blocks of the site's own**: `defineBlock({ type, label, fields, component })` in `src/blocks/index.ts`
+  (`export const blocks = [...]`) adds a block to the site's `blocks` fields: the editor lists it in **Add a block**
+  after Brim's, draws a side panel from its fields (text, textarea, code, number, checkbox, select, url, image), saves
+  the values in the item checked against them, and the component receives them as props. A field's `blocks` list
+  names it like Brim's; `brim_site` and `brim_block_schema` tell AI apps about it.
+
+### Changed
+
+- **The "Edit this page" button keeps out of the way**: it sits at the bottom centre of the page as a small pill,
+  slides away while the page is scrolled down, and comes back when it is scrolled up, when the mouse nears the bottom
+  edge, at the end of the page, or when it takes the keyboard focus. Still only for whoever may edit.
+
 ## 1.2.3
 
 ### Fixed

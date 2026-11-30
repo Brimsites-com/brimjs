@@ -192,6 +192,8 @@ export interface BrimOptions extends DatabaseOptions {
    * are set here, in code, so editors use them but cannot change them. `{ Primary: "#ff7138" }` or a list.
    */
   brandColors?: BrandColor[] | Record<string, string>;
+  /** How code blocks look: `theme` is the Shiki theme they are highlighted with (`github-dark` by default). */
+  code?: { theme?: string };
   /**
    * Who the site is, set in code: its name, how page titles are written, what a page without its own
    * description or share image falls back to, its theme color and its favicon. See `IdentityOptions`.

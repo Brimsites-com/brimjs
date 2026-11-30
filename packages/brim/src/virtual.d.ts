@@ -20,10 +20,14 @@ declare module "virtual:brim/config" {
     media: import("./config.ts").MediaOptions | undefined;
     /** The brand colors from the integration's options, checked when the config was read. */
     brandColors: import("./config.ts").BrandColor[];
+    /** The Shiki theme of code blocks (`brim({ code: { theme } })`); github-dark when unset. */
+    codeTheme: string | undefined;
     /** Name, title template, fallbacks, theme color and favicon (the one named, or found in public/). */
     identity: import("./config.ts").SiteIdentity;
     contentTypes: import("./content/content-types.ts").ContentType[];
     pageTemplates: import("./content/page-templates.ts").PageTemplate[];
+    /** The site's own blocks for `blocks` fields, from `src/blocks/index.ts`. */
+    blocks: import("./blocks/site-blocks.ts").SiteBlock[];
     /** The site's own settings, from `src/site-settings.ts`; null when it declares none. */
     siteSettings: import("./content/site-settings.ts").SiteSettings | null;
     /** The challenge forms ask for (its provider and public key), when the config sets one. */

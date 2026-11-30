@@ -1,4 +1,5 @@
 import { blockDefinitions } from "../blocks/schemas/index.ts";
+import { blockDefinitionOf, siteBlocks } from "../blocks/site-blocks.ts";
 import { cleanTag, hasTag, tagsOf } from "../content/tags.ts";
 import type { InlineNode } from "../content/types.ts";
 import { pageNodes, readingOf, textWithBreaks } from "./page-nodes.ts";
@@ -93,7 +94,9 @@ looks (heading level, image shape…) is saved the same way, with scope "templat
 Repeatable content (projects, articles…) is items of content types declared in code: list the types with brim_site,
 then create or change items. A "blocks" field is a list of blocks, [{"id","type","value"}]: an id of its own (e.g.
 "b1a2b3c4"), a type the field offers (its "blocks", or else richtext, image, image-gallery, carousel, video, button,
-accordion, divider, map) and its value: rich text {"blocks":[…]}, or the block's settings (brim_block_schema).
+accordion, divider, map, code and the site's own blocks, which brim_site lists) and its value: rich text
+{"blocks":[…]}, or the block's settings (brim_block_schema). Code goes in a "code" block ({"language","filename","code"}),
+never in rich text.
 A "richtext" field holds text only: headings, paragraphs, lists, quotes, never a picture. Text with pictures between
 its paragraphs (an article, a story, a guide) goes in a "blocks" field instead, as richtext and image blocks one after
 the other in reading order, e.g. [richtext, image, richtext, image, richtext]; when a type has both kinds of field,
@@ -140,7 +143,7 @@ export const TOOLS: Tool[] = [
   {
     name: "brim_site",
     description:
-      "Overview of the site: its pages with their visibility and SEO (pages added from a template also have their template and title), its content types with their fields and previewImage (the field with an item's picture on cards and shared links), its page templates, and its own settings (siteSettings: fields and values).",
+      "Overview of the site: its pages with their visibility and SEO (pages added from a template also have their template and title), its content types with their fields and previewImage (the field with an item's picture on cards and shared links), the site's own blocks for blocks fields (blocks), its page templates, and its own settings (siteSettings: fields and values).",
     inputSchema: { type: "object", properties: {} },
     run: async (_args, { api }) => ({
       ...((await api("GET", "/pages")) as object),
@@ -239,7 +242,7 @@ export const TOOLS: Tool[] = [
       const where = location(args);
       const kind = requireString(args.kind, "kind");
       const value = requireObject(args.value, "value");
-      const isBlock = Object.hasOwn(blockDefinitions, kind) && kind !== "text";
+      const isBlock = blockDefinitionOf(kind) !== undefined && kind !== "text";
       const stored = isBlock
         ? ((await context.storedValue(where.path, where.scope, where.nodeId)) as object | undefined)
         : undefined;
@@ -259,13 +262,15 @@ export const TOOLS: Tool[] = [
   {
     name: "brim_block_schema",
     description:
-      "The settings a block accepts (button, image, carousel, form…), with their types, choices and defaults.",
+      "The settings a block accepts (button, image, carousel, code, form…, or one of the site's own blocks), with their types, choices and defaults.",
     inputSchema: { type: "object", properties: { kind: { type: "string" } }, required: ["kind"] },
     run: async (args) => {
       const kind = requireString(args.kind, "kind");
-      const definition = Object.hasOwn(blockDefinitions, kind) ? blockDefinitions[kind] : undefined;
-      if (!definition)
-        throw new Error(`There is no block "${kind}". Blocks: ${Object.keys(blockDefinitions).join(", ")}.`);
+      const definition = blockDefinitionOf(kind);
+      if (!definition) {
+        const names = [...Object.keys(blockDefinitions), ...siteBlocks().map((block) => block.type)];
+        throw new Error(`There is no block "${kind}". Blocks: ${names.join(", ")}.`);
+      }
       return definition;
     },
   },

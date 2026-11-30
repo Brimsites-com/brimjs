@@ -163,7 +163,10 @@ Work page by page and build after each one (`astro build` or the dev server): a 
      field, and a `blocks` field with `<Blocks nodeId="article-body" item={item} field="body" />`; then delete the
      old route file;
    - **the body of an item with a page is a `blocks` field** (an article, a project, a service, a product's long
-     description): the owner then writes its text and adds images, galleries, buttons or videos between paragraphs.
+     description): the owner then writes its text and adds images, galleries, buttons, videos or code between
+     paragraphs. Code in an old article becomes a `code` block (`{ language, filename, code }`), never rich text. A
+     component the old site repeats inside articles (a callout, a quote card) becomes a block of the site:
+     `defineBlock` in `src/blocks/index.ts` (docs/blocks.md, "Your own blocks").
      Import an old article's text as its first block (`[{ id: "text", type: "richtext", value: <rich text> }]`), and
      read its headings for a table of contents with `blocksOf(item.data.body)` from `@brimsites/brimjs`. `richtext` is for text
      that should stay text (a summary, a bio, a caption): mark that field `// text only` on its line, and `brim check`

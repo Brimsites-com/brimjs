@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { blockDefinitions } from "../blocks/schemas/index.ts";
+import { blockDefinitionOf, offeredBlocks } from "../blocks/site-blocks.ts";
 import { parseSettings } from "../blocks/settings.ts";
 import type { Database, Row, SqlValue } from "../db/database.ts";
 import {
-  BLOCK_TYPES,
   type BlockEntry,
-  type BlockType,
   type ContentField,
   type ContentType,
   type KeyValueEntry,
@@ -547,7 +545,7 @@ function parseRows(value: unknown, fail: (problem: string) => never): KeyValueEn
 
 /** Each block keeps an id of its own, is one the field offers, and holds what that block accepts. */
 function parseBlocks(field: ContentField, entries: unknown[]): BlockEntry[] {
-  const offered: readonly string[] = field.blocks ?? BLOCK_TYPES;
+  const offered = offeredBlocks(field);
   const ids = new Set<string>();
   return entries.map((input) => {
     const entry = asRecord(input, field);
@@ -559,14 +557,18 @@ function parseBlocks(field: ContentField, entries: unknown[]): BlockEntry[] {
     if (typeof entry.type !== "string" || !offered.includes(entry.type)) {
       throw new ValidationError(`"${field.label}" does not offer the block "${String(entry.type)}".`);
     }
-    const type = entry.type as BlockType;
+    const type = entry.type;
     const value = asRecord(entry.value ?? {}, field);
-    // Every block type but rich text is one of Brim's blocks, checked against its own settings. Its layout is read
+    const definition = type === "richtext" ? undefined : blockDefinitionOf(type);
+    if (type !== "richtext" && !definition) {
+      throw new ValidationError(`"${field.label}" offers the block "${type}", which the site no longer declares.`);
+    }
+    // Every block type but rich text is a block (Brim's or the site's), checked against its own settings. Its layout is read
     // before them, from the old size and alignment settings of a block saved without one.
     return {
       id,
       type,
-      value: type === "richtext" ? { ...parseRichText(value) } : parseSettings(blockDefinitions[type]!, value),
+      value: definition ? parseSettings(definition, value) : { ...parseRichText(value) },
       layout: layoutOf(type, entry.layout, value),
     };
   });

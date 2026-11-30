@@ -12,7 +12,13 @@ import { type Item, parseItem } from "../content/items.ts";
 import { type PageTemplate, templateInfo } from "../content/page-templates.ts";
 import { FormFiles, type PrivateFiles, fileDownload } from "../forms/files.ts";
 import { MAX_UPLOAD_BYTES, type MediaFiles, MediaStore } from "../content/media.ts";
-import { blockDefinitions } from "../blocks/schemas/index.ts";
+import {
+  type SiteBlock,
+  blockDefinitionOf,
+  siteBlocks,
+  unknownOfferedBlock,
+  useSiteBlocks,
+} from "../blocks/site-blocks.ts";
 import { parseSettings } from "../blocks/settings.ts";
 import type { NodeKind, PageRecord, SeoSettings, StoredNode, Visibility } from "../content/types.ts";
 import { ValidationError, parseNodeValue, parseSeo } from "../content/validate.ts";
@@ -128,6 +134,8 @@ export interface AdminOptions {
   pageTemplates?: () => PageTemplate[] | Promise<PageTemplate[]>;
   /** The site's own settings (`src/site-settings.ts`), or null when it declares none. */
   siteSettings?: () => SiteSettings | null | Promise<SiteSettings | null>;
+  /** The site's own blocks (`src/blocks/index.ts`), asked for on each request like the content types. */
+  blocks?: () => SiteBlock[] | Promise<SiteBlock[]>;
   /** The emails the site writes itself (`src/emails.ts`), for their preview. */
   emails?: () => SiteEmails | null | undefined | Promise<SiteEmails | null | undefined>;
   /** Where uploaded images are written: the `uploads` folder of the site's public directory. */
@@ -337,7 +345,12 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
           visibility: item.visibility,
           data: item.data,
         });
-        await itemMoved(type, current, { ...current, slug: item.slug, data: item.data, visibility: current.visibility });
+        await itemMoved(type, current, {
+          ...current,
+          slug: item.slug,
+          data: item.data,
+          visibility: current.visibility,
+        });
         return;
       }
       need(user, "publish");
@@ -465,12 +478,17 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
   /** The account email as the site's template writes it (`src/emails.ts`), or Brim's own. */
   async function accountMessage(email: AccountEmail) {
     const settings = await mailSettings.get();
-    const template = (await Promise.resolve(options.emails?.()).catch(() => undefined))?.[ACCOUNT_TEMPLATES[email.kind]];
+    const template = (await Promise.resolve(options.emails?.()).catch(() => undefined))?.[
+      ACCOUNT_TEMPLATES[email.kind]
+    ];
     return writtenBySite(accountNotice(email, settings), template, email);
   }
 
   /** An email shown as a page of its own, for its author to look at: `?text` shows its subject and text version. */
-  function emailPreview(request: Request, message: { subject: string; html: string; text: string; fromName: string }): Response {
+  function emailPreview(
+    request: Request,
+    message: { subject: string; html: string; text: string; fromName: string },
+  ): Response {
     const text = new URL(request.url).searchParams.has("text");
     const headers = {
       "content-type": text ? "text/plain; charset=utf-8" : "text/html; charset=utf-8",
@@ -480,7 +498,9 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
     };
     // A page of its own, as a phone shows it: the email clients' own viewport, not a desktop's 980 px.
     const shown = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${message.subject.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</title>${message.html}`;
-    return new Response(text ? `Subject: ${message.subject}\nFrom: ${message.fromName}\n\n${message.text}` : shown, { headers });
+    return new Response(text ? `Subject: ${message.subject}\nFrom: ${message.fromName}\n\n${message.text}` : shown, {
+      headers,
+    });
   }
 
   /** A change to the users, its refusals said the way the API says them. */
@@ -591,7 +611,8 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
 
   /** `slug`, or the first of `slug-2`, `slug-3`… that no item of the type has in that language. */
   async function freeSlug(type: string, slug: string, locale: string | undefined): Promise<string> {
-    const taken = async (candidate: string) => (await brim.items.bySlug(type, candidate, { locale: locale ?? "" })) !== undefined;
+    const taken = async (candidate: string) =>
+      (await brim.items.bySlug(type, candidate, { locale: locale ?? "" })) !== undefined;
     if (!(await taken(slug))) return slug;
     for (let number = 2; number < 1000; number++) {
       const candidate = `${slug.slice(0, 120)}-${number}`;
@@ -666,7 +687,7 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
 
   /** An element's value as sent: a block's settings checked against its schema, a primitive against its shape. */
   function nodeValueOf(kind: string, input: unknown): unknown {
-    const block = Object.hasOwn(blockDefinitions, kind) ? blockDefinitions[kind] : undefined;
+    const block = blockDefinitionOf(kind);
     return block && !isPrimitive(kind) ? parseSettings(block, input) : parseNodeValue(kind as NodeKind, input);
   }
 
@@ -679,7 +700,10 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
     key: string,
     value: unknown,
     page: string,
-  ): Promise<{ change: { target: DraftTarget; key: string; page: string; before: unknown; after: unknown }; drafts: number }> {
+  ): Promise<{
+    change: { target: DraftTarget; key: string; page: string; before: unknown; after: unknown };
+    drafts: number;
+  }> {
     const before = await brim.drafts.get(target, key);
     await brim.drafts.set(target, key, value, page);
     return {
@@ -854,7 +878,9 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
     "POST /password/forgot": async (request, info) => {
       const body = await readJson(request);
       const email = normalizeEmail(requireString(body.email, "email"));
-      if (!(await rateLimiter.allow(`reset:address:${info.clientAddress}`, RESET_ASKS_PER_ADDRESS, RESET_WINDOW_SECONDS))) {
+      if (
+        !(await rateLimiter.allow(`reset:address:${info.clientAddress}`, RESET_ASKS_PER_ADDRESS, RESET_WINDOW_SECONDS))
+      ) {
         throw new HttpError(429, "Too many requests. Try again in an hour.");
       }
       const settings = await mailSettings.get();
@@ -866,7 +892,8 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
         sent: true,
         message: "If this email has an account here, a link to set a new password is on its way.",
       });
-      if (!(await rateLimiter.allow(`reset:email:${emailKey(email)}`, RESET_ASKS_PER_EMAIL, RESET_WINDOW_SECONDS))) return answer;
+      if (!(await rateLimiter.allow(`reset:email:${emailKey(email)}`, RESET_ASKS_PER_EMAIL, RESET_WINDOW_SECONDS)))
+        return answer;
       const mailer = options.mailer;
       void (async () => {
         const reset = await brim.accounts.createResetToken(email);
@@ -1208,7 +1235,14 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       }
       const origin = publicOrigin(request, options.siteUrl);
       const example = { ...owner, email: "ana@example.com", role: "editor" as const };
-      const email = accountEmail(origin, kind, example, owner, kind === "role" ? undefined : "example", kind === "role" ? "owner" : undefined);
+      const email = accountEmail(
+        origin,
+        kind,
+        example,
+        owner,
+        kind === "role" ? undefined : "example",
+        kind === "role" ? "owner" : undefined,
+      );
       return emailPreview(request, await accountMessage(email));
     },
 
@@ -1227,7 +1261,9 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
         siteUrl: origin,
         page: `${origin}/contact`,
         subject: query.get("subject")?.slice(0, 150) || "Am primit mesajul tău",
-        message: query.get("message")?.slice(0, 5_000) || "Mulțumim! Am primit mesajul tău și revenim în cel mult o zi lucrătoare.",
+        message:
+          query.get("message")?.slice(0, 5_000) ||
+          "Mulțumim! Am primit mesajul tău și revenim în cel mult o zi lucrătoare.",
         answers: [],
         sentAt: new Date(),
       };
@@ -1247,7 +1283,9 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
         "content-security-policy": "default-src 'none'; img-src * data:; style-src 'unsafe-inline'",
       };
       const shown = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${message.subject.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</title>${message.html}`;
-      return new Response(text ? `Subject: ${message.subject}\nFrom: ${message.fromName}\n\n${message.text}` : shown, { headers });
+      return new Response(text ? `Subject: ${message.subject}\nFrom: ${message.fromName}\n\n${message.text}` : shown, {
+        headers,
+      });
     },
 
     "GET /mail": async (request) => {
@@ -1269,7 +1307,10 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       }
       const settings = await mailSettings.get();
       if (!options.mailer) throw new HttpError(501, "Email is not set up for this site.");
-      await options.mailer.send(settings, testNotice(new URL(publicOrigin(request, options.siteUrl)).host, settings, user.email));
+      await options.mailer.send(
+        settings,
+        testNotice(new URL(publicOrigin(request, options.siteUrl)).host, settings, user.email),
+      );
       return json({ sentTo: user.email });
     },
 
@@ -1388,12 +1429,16 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
     "GET /types": async (request) => {
       await currentUser(request);
       // `previewImage`: the field with an item's picture on cards, in feeds and in shared links (the MCP fills it).
-      const types = (await contentTypes()).map(({ component, ...type }) => ({
+      const declared = await contentTypes();
+      const wrong = unknownOfferedBlock(declared);
+      if (wrong) throw new HttpError(500, wrong);
+      const types = declared.map(({ component, ...type }) => ({
         ...type,
         hasPage: Boolean(component),
         previewImage: imageField(type) ?? null,
       }));
-      return json({ types });
+      // The site's own blocks, so the editor can list them and draw their side panel.
+      return json({ types, blocks: siteBlocks().map(({ definition }) => definition) });
     },
 
     /** What the content still gets wrong (`brim check --content`): stand-in values, unused terms, unlisted pages. */
@@ -1533,7 +1578,10 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       let template = 0;
       if (type.component && locales) {
         const code = (stored: string): string => stored || locales.defaultLocale;
-        template = await brim.content.copyNodes(typeScope(type.key, code(source.locale)), typeScope(type.key, code(locale)));
+        template = await brim.content.copyNodes(
+          typeScope(type.key, code(source.locale)),
+          typeScope(type.key, code(locale)),
+        );
       } else if (!type.component) {
         await brim.content.copyNodes(ownPageScope(type, source, locales), ownPageScope(type, item, locales));
       }
@@ -1740,7 +1788,12 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       if (body.scope === "template") need(user, "templates");
       const scope = await scopeOf(body, path);
       if (body.draft === true) {
-        return json({ nodeId, kind, value, ...(await writeDraft("node", `${scope}\n${nodeId}`, { kind, value }, path)) });
+        return json({
+          nodeId,
+          kind,
+          value,
+          ...(await writeDraft("node", `${scope}\n${nodeId}`, { kind, value }, path)),
+        });
       }
       await rememberNode(user, scope, nodeId, path, "changed");
       await brim.content.saveNode(scope, nodeId, kind, value);
@@ -1754,7 +1807,8 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       const path = pagePathOf(body);
       if (body.scope === "template") need(user, "templates");
       const scope = await scopeOf(body, path);
-      if (body.draft === true) return json(await writeDraft("node", `${scope}\n${nodeIdOf(body)}`, { reset: true }, path));
+      if (body.draft === true)
+        return json(await writeDraft("node", `${scope}\n${nodeIdOf(body)}`, { reset: true }, path));
       await rememberNode(user, scope, nodeIdOf(body), path, "reset");
       await brim.content.resetNode(scope, nodeIdOf(body));
       await changed(body.scope === "page" ? path : undefined);
@@ -1798,7 +1852,10 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       pattern: /^\/connections\/([^/]+)$/,
       handle: async (request, id) => {
         const user = await currentUser(request);
-        const disconnected = await brim.accounts.oauth.disconnect(safeDecode(id), can(user, "users") ? undefined : user.id);
+        const disconnected = await brim.accounts.oauth.disconnect(
+          safeDecode(id),
+          can(user, "users") ? undefined : user.id,
+        );
         if (!disconnected) throw new HttpError(404, "There is no such connected app.");
         return json({ disconnected: true });
       },
@@ -1982,7 +2039,9 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
       const body = await readFile(new URL(name, assetsDirectory));
       return new Response(body, { headers: { "content-type": contentType, "cache-control": "no-cache" } });
     } catch {
-      return new Response("The editor is not built. Run `pnpm --filter @brimsites/brimjs build:editor`.", { status: 500 });
+      return new Response("The editor is not built. Run `pnpm --filter @brimsites/brimjs build:editor`.", {
+        status: 500,
+      });
     }
   }
 
@@ -2011,6 +2070,8 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
   return async (request, info) => {
     const { pathname } = new URL(request.url);
     if (pathname !== ADMIN_PATH && !pathname.startsWith(`${ADMIN_PATH}/`) && !isOAuthPath(pathname)) return undefined;
+    // Saving an item, the editor's list of blocks and the MCP read the site's blocks from here.
+    useSiteBlocks(await options.blocks?.());
     const changes = { live: false };
     const response = await liveChanges.run(changes, () => respond(request, info, pathname));
     // Only a change that was accepted: a refused one (an error after a partial write included) says nothing.

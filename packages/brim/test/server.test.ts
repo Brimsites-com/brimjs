@@ -64,6 +64,22 @@ beforeAll(async () => {
     visibility: "published",
     data: { category: "chairs", description: "Steam-bent ash" },
   });
+  await brim.items.create("project", {
+    title: "Code Notes",
+    slug: "code-notes",
+    visibility: "published",
+    data: {
+      description: "Notes with code",
+      content: [
+        {
+          id: "b0000001",
+          type: "code",
+          value: { language: "astro", filename: "src/Hero.astro", code: '<Text nodeId="hero-title">Hi</Text>' },
+        },
+        { id: "b0000002", type: "quote", value: { text: "Edit every word.", author: "Ana", highlight: true } },
+      ],
+    },
+  });
   await brim.content.createPage("/services/lawn-care", "service", "Lawn care", "published");
   await brim.content.createPage("/services/draft", "service", "Draft service", "private");
 
@@ -128,7 +144,10 @@ describe("built server", () => {
 
   it("tells a host which query parameters each page read once it was drawn", async () => {
     const declared = async () =>
-      ((await (await send("GET", "/admin/api/info")).json()) as { capabilities: string[]; query: Record<string, unknown> });
+      (await (await send("GET", "/admin/api/info")).json()) as {
+        capabilities: string[];
+        query: Record<string, unknown>;
+      };
     expect((await declared()).capabilities).toEqual(expect.arrayContaining(["live-change-header", "query-params"]));
     expect((await send("GET", "/shop?category=lamps&utm_source=x")).status).toBe(200);
     expect((await send("GET", "/quote")).status).toBe(200);
@@ -539,6 +558,42 @@ describe("built server", () => {
     expect(`${about}${project}`).not.toMatch(
       /class="[^"]*\b(about-gallery|about-carousel|project-content)\b[^"]*\b\1\b/,
     );
+  });
+
+  it("draws code blocks highlighted and the site's own blocks with their values", async () => {
+    const page = await (await send("GET", "/projects/code-notes")).text();
+    expect(page).toContain('<figcaption class="brim-code__name">src/Hero.astro</figcaption>');
+    expect(page).toMatch(/<pre class="astro-code[^"]*"[^>]*>/);
+    // Shiki escapes the code: its tags are text on the page, not elements.
+    expect(page).toMatch(/&lt;|&#x3C;/);
+    expect(page).not.toContain('<Text nodeId="hero-title">');
+    expect(page).toMatch(/<blockquote class="quote quote--highlight[^"]*"[^>]*>\s*<p[^>]*>Edit every word\.<\/p>/);
+    expect(page).toMatch(/<cite[^>]*>Ana<\/cite>/);
+    // The editor finds the site's block like Brim's own, as a block of the item's field.
+    const edited = await (await send("GET", "/projects/code-notes", undefined, { cookie })).text();
+    expect(edited).toMatch(
+      /data-brim-kind="quote"[^>]*data-brim-entry="b0000002"|data-brim-entry="b0000002"[^>]*data-brim-kind="quote"/s,
+    );
+  });
+
+  it("tells the editor about the site's own blocks and checks their values on save", async () => {
+    const listed = (await (await send("GET", "/admin/api/types", undefined, { cookie })).json()) as {
+      blocks: { type: string; schema: { properties: Record<string, unknown> } }[];
+    };
+    expect(listed.blocks.map((block) => block.type)).toEqual(["quote"]);
+    expect(Object.keys(listed.blocks[0]!.schema.properties)).toEqual(["text", "author", "highlight"]);
+    const refused = await send(
+      "POST",
+      "/admin/api/items",
+      {
+        type: "project",
+        title: "Bad quote",
+        visibility: "private",
+        data: { description: "x", content: [{ id: "b1", type: "quote", value: { highlight: "very" } }] },
+      },
+      { cookie },
+    );
+    expect(refused.status).toBe(422);
   });
 
   it("marks a gallery's pictures to open full screen, and no carousel's", async () => {

@@ -5,6 +5,9 @@ the owner's content lives in SQLite. One Node server draws the pages from it, so
 themselves carry no JavaScript unless you add an island, and a static copy is one command away (see "Deploy").
 Deploy it in one click on [Brimsites](https://dashboard.brimsites.com), the managed hosting for Brim.js.
 
+Questions, bugs or something missing? Tell us in [Discussions](https://github.com/Brimsites-com/brimjs/discussions):
+Brim.js is new, and what you run into decides what we fix next.
+
 ```astro
 ---
 import { Text, Image, Link } from "@brimsites/brimjs/components";
@@ -817,7 +820,8 @@ const { item } = Astro.props as ItemPageProps<typeof category>;
   once the vocabulary has its own pages at that address (the site's own pages come first, so they would hide them).
 
 A field of type `blocks` lets the owner compose the item freely: a stack of text, images, galleries, carousels,
-videos, buttons, accordions, dividers and maps that the owner adds, moves, changes and removes on the item's page.
+videos, buttons, accordions, dividers, maps, code and the site's own blocks (`defineBlock` in `src/blocks/index.ts`,
+see docs/blocks.md) that the owner adds, moves, changes and removes on the item's page.
 It is the body of an item with a page (an article, a project, a service); `richtext` is for text that should stay
 text (a summary, a bio), marked `// text only` so `brim check` does not suggest blocks for it. A field changed from
 `richtext` to `blocks` keeps what was written: each saved text reads as the field's first block, and the server

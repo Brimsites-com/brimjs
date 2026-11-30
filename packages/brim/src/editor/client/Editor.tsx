@@ -26,7 +26,7 @@ import { Inspector } from "./Inspector.tsx";
 import { ListingPanel } from "./ListingPanel.tsx";
 import { FrameHandles, SidebarHandle, storedSidebarWidth } from "./Resize.tsx";
 import { ItemField } from "./ItemForm.tsx";
-import { type FormValue, nodeKinds } from "./kinds.ts";
+import { type FormValue, addSiteBlocks, nodeKinds, siteBlockTypes } from "./kinds.ts";
 import { ContentBrowser } from "./ContentBrowser.tsx";
 import { QuickCreate } from "./QuickCreate.tsx";
 import { type MediaFolder, MediaFolderContext } from "./widgets.tsx";
@@ -962,7 +962,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
         id,
       );
     return {
-      types: (declared.blocks ?? BLOCK_TYPES).map((type) => ({
+      types: (declared.blocks ?? [...BLOCK_TYPES, ...siteBlockTypes]).map((type) => ({
         type,
         label: type === "richtext" ? "Text" : (nodeKinds[type]?.title ?? type),
       })),
@@ -1374,7 +1374,10 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
 
   useEffect(() => {
     api.types().then(
-      ({ types: list }) => setTypes(list),
+      ({ types: list, blocks }) => {
+        addSiteBlocks(blocks ?? []);
+        setTypes(list);
+      },
       () => undefined,
     );
   }, []);

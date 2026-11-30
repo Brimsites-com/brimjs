@@ -3,6 +3,7 @@ import type { BlockDefinition } from "../types.ts";
 import { accordion } from "./accordion.ts";
 import { button } from "./button.ts";
 import { carousel } from "./carousel.ts";
+import { code } from "./code.ts";
 import { divider } from "./divider.ts";
 import { form } from "./form.ts";
 import { icon } from "./icon.ts";
@@ -19,6 +20,7 @@ export const blockDefinitions: Record<string, BlockDefinition> = {
   accordion,
   button,
   carousel,
+  code,
   divider,
   form,
   icon,

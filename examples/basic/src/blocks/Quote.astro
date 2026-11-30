@@ -1,0 +1,28 @@
+---
+// A quote with its author: a block of this site's own, listed in src/blocks/index.ts. Brim hands it the values the
+// owner typed in the side panel as props.
+interface Props {
+  text?: string;
+  author?: string;
+  highlight?: boolean;
+}
+
+const { text, author, highlight = false } = Astro.props;
+---
+
+<blockquote class:list={["quote", { "quote--highlight": highlight }]}>
+  {text && <p>{text}</p>}
+  {author && <cite>{author}</cite>}
+</blockquote>
+
+<style>
+  .quote {
+    margin: 0;
+    padding-left: 1.25rem;
+    border-left: 3px solid currentColor;
+  }
+
+  .quote--highlight {
+    font-size: 1.25em;
+  }
+</style>

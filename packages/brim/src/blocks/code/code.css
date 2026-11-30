@@ -1,0 +1,17 @@
+/* The least a code block needs: long lines scroll inside it instead of widening the page. */
+@layer brim {
+  .brim-code {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .brim-code pre {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+  }
+
+  .brim-code__empty {
+    opacity: 0.6;
+  }
+}

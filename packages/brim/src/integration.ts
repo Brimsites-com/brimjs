@@ -23,6 +23,7 @@ import {
 import { Mailer } from "./mail/mailer.ts";
 import type { SiteEmails } from "./mail/templates.ts";
 import type { SiteSettings } from "./content/site-settings.ts";
+import type { SiteBlock } from "./blocks/site-blocks.ts";
 import type { ContentType } from "./content/content-types.ts";
 import type { PageTemplate } from "./content/page-templates.ts";
 import type { SiteRoutes } from "./content/sitemap.ts";
@@ -72,6 +73,8 @@ const PAGE_TEMPLATES_MODULE = "page-templates/index.ts";
 const SITE_SETTINGS_MODULE = "site-settings.ts";
 /** The emails the site writes itself: `export const emails = defineEmails({ form: … })`. */
 const EMAILS_MODULE = "emails.ts";
+/** The site's own blocks for `blocks` fields: `export const blocks = [defineBlock({ … })]`. */
+const BLOCKS_MODULE = "blocks/index.ts";
 
 export default function brim(options: BrimOptions = {}): AstroIntegration {
   let database: DatabaseConfig;
@@ -90,6 +93,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
   let pageTemplatesFile: string | undefined;
   let siteSettingsFile: string | undefined;
   let emailsFile: string | undefined;
+  let blocksFile: string | undefined;
   let icons: IconLibrary;
   let brandColors: BrandColor[] = [];
   let identity: SiteIdentity = {};
@@ -106,6 +110,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
         pageTemplatesFile = siteModule(config.srcDir, PAGE_TEMPLATES_MODULE);
         siteSettingsFile = siteModule(config.srcDir, SITE_SETTINGS_MODULE);
         emailsFile = siteModule(config.srcDir, EMAILS_MODULE);
+        blocksFile = siteModule(config.srcDir, BLOCKS_MODULE);
         mode = command === "dev" ? "dev" : resolveOutput(options);
         // The site's address from its host when the code names none (`BRIM_SITE_URL`, e.g. its domain on Brimsites):
         // canonical links, the sitemap, feeds and shared pictures then name the address visitors use.
@@ -155,6 +160,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           media: options.media,
           brandColors,
           identity,
+          codeTheme: options.code?.theme,
           // The public key only; BRIM_CAPTCHA_SECRET is read when the server starts.
           captcha: resolveCaptcha(options.forms?.captcha),
           query,
@@ -184,10 +190,12 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           pageTemplatesFile && `import { pageTemplates } from ${JSON.stringify(pageTemplatesFile)};`,
           siteSettingsFile && `import { siteSettings } from ${JSON.stringify(siteSettingsFile)};`,
           emailsFile && `import { emails } from ${JSON.stringify(emailsFile)};`,
+          blocksFile && `import { blocks } from ${JSON.stringify(blocksFile)};`,
           `export default { ...${JSON.stringify(runtimeConfig)}, ...${databaseModule},`,
           `  contentTypes: ${contentTypesFile ? "contentTypes ?? []" : "[]"},`,
           `  pageTemplates: ${pageTemplatesFile ? "pageTemplates ?? []" : "[]"},`,
           `  siteSettings: ${siteSettingsFile ? "siteSettings ?? null" : "null"},`,
+          `  blocks: ${blocksFile ? "blocks ?? []" : "[]"},`,
           `  emails: ${emailsFile ? "emails ?? null" : "null"} };`,
         ]
           .filter(Boolean)
@@ -245,20 +253,37 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           const adapter = node?.({ mode: "standalone", bodySizeLimit: MAX_REQUEST_BYTES });
           ownAdapter = adapter !== undefined;
           updateConfig({ output: "server", ...(adapter && { adapter, integrations: [adapter] }) });
-          injectRoute({ pattern: `${ADMIN_PATH}/[...path]`, entrypoint: "@brimsites/brimjs/admin-route", prerender: false });
+          injectRoute({
+            pattern: `${ADMIN_PATH}/[...path]`,
+            entrypoint: "@brimsites/brimjs/admin-route",
+            prerender: false,
+          });
           // Where an MCP client looks for how to sign in to the site's MCP (OAuth, RFC 9728 and 8414): the same handler.
           for (const document of ["oauth-protected-resource", "oauth-authorization-server"]) {
-            injectRoute({ pattern: `/.well-known/${document}/[...path]`, entrypoint: "@brimsites/brimjs/admin-route", prerender: false });
+            injectRoute({
+              pattern: `/.well-known/${document}/[...path]`,
+              entrypoint: "@brimsites/brimjs/admin-route",
+              prerender: false,
+            });
           }
-          injectRoute({ pattern: `${FORMS_PATH}/[...path]`, entrypoint: "@brimsites/brimjs/forms-route", prerender: false });
-          injectRoute({ pattern: `${UPLOADS_PATH}[...file]`, entrypoint: "@brimsites/brimjs/uploads-route", prerender: false });
+          injectRoute({
+            pattern: `${FORMS_PATH}/[...path]`,
+            entrypoint: "@brimsites/brimjs/forms-route",
+            prerender: false,
+          });
+          injectRoute({
+            pattern: `${UPLOADS_PATH}[...file]`,
+            entrypoint: "@brimsites/brimjs/uploads-route",
+            prerender: false,
+          });
         }
         // Pages added from templates and the pages of items answer any address the site's own pages leave free.
         if (pageTemplatesFile || contentTypesFile) {
           // A static build lists their pages (`getStaticPaths`); the server looks each one up, and has no list to ignore.
           injectRoute({
             pattern: "/[...page]",
-            entrypoint: mode === "static" ? "@brimsites/brimjs/template-page-static" : "@brimsites/brimjs/template-page",
+            entrypoint:
+              mode === "static" ? "@brimsites/brimjs/template-page-static" : "@brimsites/brimjs/template-page",
           });
         }
         // The sitemap lists pages by their full address, so a build needs the site's address to write one.
@@ -267,7 +292,10 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           ["ts", "js", "xml", "txt"].some((extension) => siteModule(config.srcDir, `pages/${file}.${extension}`));
         if (feeds) {
           // A static build lists its feeds (`getStaticPaths`); the server makes each when it is asked.
-          injectRoute({ pattern: "/rss/[...feed]", entrypoint: mode === "static" ? "@brimsites/brimjs/rss-static" : "@brimsites/brimjs/rss" });
+          injectRoute({
+            pattern: "/rss/[...feed]",
+            entrypoint: mode === "static" ? "@brimsites/brimjs/rss-static" : "@brimsites/brimjs/rss",
+          });
         }
         // A server answers with its own address when `site` is not set; a static build has only `site` to write.
         const sitemap = !own("sitemap.xml") && (Boolean(site) || mode !== "static" || command !== "build");
@@ -336,6 +364,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           pageTemplates: async () => (await loadSiteModule(server, pageTemplatesFile)).pageTemplates ?? [],
           siteSettings: async () => (await loadSiteModule(server, siteSettingsFile)).siteSettings ?? null,
           emails: async () => (await loadSiteModule(server, emailsFile)).emails ?? null,
+          blocks: async () => (await loadSiteModule(server, blocksFile)).blocks ?? [],
           mediaDirectory,
           mediaFiles: storageFiles(resolveMedia(options.media).storage),
           formFiles,
@@ -429,6 +458,7 @@ function siteModule(srcDir: URL, name: string): string | undefined {
 
 interface SiteModule {
   contentTypes?: ContentType[];
+  blocks?: SiteBlock[];
   pageTemplates?: PageTemplate[];
   siteSettings?: SiteSettings;
   emails?: SiteEmails;

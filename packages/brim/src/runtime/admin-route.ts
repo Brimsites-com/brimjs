@@ -40,6 +40,7 @@ async function create(): Promise<AdminHandler> {
     pageTemplates: () => config.pageTemplates,
     siteSettings: () => config.siteSettings,
     emails: () => config.emails,
+    blocks: () => config.blocks ?? [],
     mediaDirectory: pathToFileURL(`${config.mediaDirectory}/`),
     mediaFiles: storageFiles(resolveMedia(config.media).storage),
     formFiles: siteFormFiles(),

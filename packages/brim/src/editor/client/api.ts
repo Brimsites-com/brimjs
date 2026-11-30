@@ -1,3 +1,4 @@
+import type { BlockDefinition } from "../../blocks/types.ts";
 import type { Icon, IconSearch, IconSetInfo } from "../../icons/library.ts";
 import type { ContentType as DeclaredType } from "../../content/content-types.ts";
 
@@ -357,7 +358,7 @@ export const api = {
     if (!payload.file) throw new ApiError(response.status, "Could not upload the image.");
     return payload.file;
   },
-  types: () => request<{ types: ContentType[] }>("GET", "/types"),
+  types: () => request<{ types: ContentType[]; blocks?: BlockDefinition[] }>("GET", "/types"),
   /** As the editor's preview shows them, drafts included. */
   items: (type: string) => request<{ items: Item[] }>("GET", `/items?type=${encodeURIComponent(type)}&draft`),
   createItem: (type: string, draft: ItemDraft, locale?: string) =>

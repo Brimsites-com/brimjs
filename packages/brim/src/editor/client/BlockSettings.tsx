@@ -68,6 +68,7 @@ const SUPPORTED_WIDGETS = new Set([
   "color-select",
   "url",
   "textarea",
+  "code",
   "richtext",
   "text",
   "string",
@@ -553,6 +554,20 @@ function PropertyField({
         />
       );
     }
+
+    case "code":
+      // Code keeps its tags: `plain` would strip <Text …> from it.
+      return (
+        <TextWidget
+          label={label}
+          description={description}
+          value={typeof current === "string" ? current : ""}
+          placeholder={placeholder}
+          multiline
+          code
+          onChange={set}
+        />
+      );
 
     case "textarea":
     case "richtext":

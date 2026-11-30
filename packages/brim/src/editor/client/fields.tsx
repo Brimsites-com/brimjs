@@ -55,6 +55,7 @@ export function TextWidget({
   placeholder,
   description,
   multiline = false,
+  code = false,
   type = "text",
   limit,
   onDraft,
@@ -65,6 +66,8 @@ export function TextWidget({
   placeholder?: string | undefined;
   description?: string | undefined;
   multiline?: boolean;
+  /** Code: a taller box in a monospace font, without spellcheck, where Tab indents. */
+  code?: boolean;
   type?: "text" | "email" | "password" | "number";
   /** Shows how many characters are written against this recommended length; going over is allowed. */
   limit?: number | undefined;
@@ -89,11 +92,14 @@ export function TextWidget({
       {multiline ? (
         <textarea
           id={id}
-          className="field-input"
-          rows={4}
+          className={code ? "field-input field-input--code" : "field-input"}
+          rows={code ? 14 : 4}
           value={draft}
           placeholder={placeholder}
+          spellCheck={code ? false : undefined}
+          wrap={code ? "off" : undefined}
           onChange={(event) => edit(event.target.value)}
+          onKeyDown={code ? (event) => indentOnTab(event, edit) : undefined}
           onBlur={() => draft !== value && onChange(draft)}
         />
       ) : (
@@ -115,6 +121,19 @@ export function TextWidget({
       )}
     </div>
   );
+}
+
+/** Tab in a code box puts two spaces at the caret instead of leaving the box; Shift+Tab still leaves it. */
+function indentOnTab(
+  event: { key: string; shiftKey: boolean; currentTarget: HTMLTextAreaElement; preventDefault: () => void },
+  edit: (next: string) => void,
+): void {
+  if (event.key !== "Tab" || event.shiftKey) return;
+  event.preventDefault();
+  const box = event.currentTarget;
+  const { selectionStart: start, selectionEnd: end, value } = box;
+  edit(`${value.slice(0, start)}  ${value.slice(end)}`);
+  requestAnimationFrame(() => box.setSelectionRange(start + 2, start + 2));
 }
 
 /** A day as `YYYY-MM-DD`, read and written in local time so the chosen day never shifts by a timezone. */

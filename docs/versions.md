@@ -29,4 +29,4 @@ Brim.js is released under the Functional Source License, Version 1.1, MIT Future
 - Offering Brim.js, or a product with substantially the same functionality (such as managed hosting of Brim.js sites), to others commercially is not.
 - Two years after each release, that release is also available under the MIT license.
 
-The sites you make with `create-brim` are yours, under the license you choose.
+The sites you make with `create-brim` are yours, under the license you choose. The [license FAQ](./license.md) answers the common questions.

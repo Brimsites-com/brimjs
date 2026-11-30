@@ -2,6 +2,7 @@ export { default as Accordion } from "../blocks/accordion/Accordion.astro";
 export { default as Analytics } from "../blocks/analytics/Analytics.astro";
 export { default as Button } from "../blocks/button/Button.astro";
 export { default as Carousel } from "../blocks/carousel/Carousel.astro";
+export { default as Code } from "../blocks/code/Code.astro";
 export { default as Divider } from "../blocks/divider/Divider.astro";
 export { default as Form } from "../blocks/form/Form.astro";
 export { default as Icon } from "../blocks/icon/Icon.astro";

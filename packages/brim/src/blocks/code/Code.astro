@@ -1,0 +1,48 @@
+---
+import { Code as Highlighted } from "astro:components";
+import config from "virtual:brim/config";
+import { defaultScope } from "../../runtime/request-state.ts";
+import "./code.css";
+import type { NodeScope } from "../../runtime/context.ts";
+import { CODE_LANGUAGES, code as definition } from "../schemas/code.ts";
+
+/**
+ * A piece of code, highlighted when the page is drawn: the page carries no JavaScript for it. The owner writes the
+ * code, picks its language and may name its file; the code can start them too. `theme` is the highlighter's theme
+ * (any Shiki theme name), set in code, else the site's `brim({ code: { theme } })`; the box around it (padding, corners, size) is the site's CSS on `.brim-code`.
+ */
+interface Props {
+  nodeId: string;
+  scope?: NodeScope;
+  code?: string;
+  language?: string;
+  filename?: string;
+  theme?: string;
+  class?: string;
+}
+
+const {
+  nodeId,
+  scope = defaultScope(),
+  class: className,
+  theme = config.codeTheme ?? "github-dark",
+  ...source
+} = Astro.props;
+const settings = Astro.locals.brim.settings(definition, nodeId, scope, source);
+const text = String(settings.code ?? "").replace(/\n+$/, "");
+const language = CODE_LANGUAGES.some(({ value }) => value === settings.language) ? String(settings.language) : "text";
+const filename = String(settings.filename ?? "").trim();
+---
+
+<figure
+  class:list={["brim-code", className]}
+  data-language={language}
+  {...Astro.locals.brim.marker("code", nodeId, scope, settings)}
+>
+  {filename && <figcaption class="brim-code__name">{filename}</figcaption>}
+  {text ? (
+    <Highlighted code={text} lang={language as never} theme={theme as never} />
+  ) : (
+    Astro.locals.brim.editing && <pre class="brim-code__empty">Write the code in the side panel.</pre>
+  )}
+</figure>

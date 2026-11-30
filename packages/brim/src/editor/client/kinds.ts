@@ -278,6 +278,19 @@ export const nodeKinds: Record<string, NodeKind> = {
   ...primitiveKinds,
 };
 
+/** The names of the site's own blocks (src/blocks/index.ts), in the order it declares them. */
+export const siteBlockTypes: string[] = [];
+
+/** Adds the site's own blocks, as the server describes them, beside Brim's. A name Brim uses keeps Brim's. */
+export function addSiteBlocks(definitions: readonly BlockDefinition[]): void {
+  siteBlockTypes.length = 0;
+  for (const definition of definitions) {
+    if (Object.hasOwn(blockDefinitions, definition.type) || Object.hasOwn(primitiveKinds, definition.type)) continue;
+    nodeKinds[definition.type] = blockKind(definition);
+    siteBlockTypes.push(definition.type);
+  }
+}
+
 /** The starting value of a new list entry. */
 export function emptyValue(schema: Schema): unknown {
   if (schema.type === "group") {
