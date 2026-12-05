@@ -4,6 +4,13 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.8.1
+
+### Changed
+
+- The Edit this page button on the live site shows only the page's views of the last 30 days, without the small
+  chart beside them: it said little at that size. The charts stay in the editor.
+
 ## 1.8.0
 
 ### Added

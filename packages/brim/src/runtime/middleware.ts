@@ -243,19 +243,17 @@ addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&e.clientY>innerHe
 b.addEventListener("focus",()=>show(true))})();</script>`;
 
 /**
- * Fills the button's views: the number of the last 30 days and a line of each day's views. JSON in a script is kept
- * from closing it (`<` written as `\u003c`).
+ * Fills the button's views: the number of the last 30 days, without a chart (the editor has those). JSON in a script
+ * is kept from closing it (`<` written as `\u003c`).
  */
 function viewsScript(page: string): string {
   const path = JSON.stringify(page).replaceAll("<", "\\u003c");
   return `${VIEWS_STYLE}<script>(()=>{const v=document.querySelector("[data-brim-edit-views]");if(!v||!window.fetch)return;
 fetch("/admin/api/stats/page?days=30&path="+encodeURIComponent(${path}),{credentials:"same-origin",headers:{accept:"application/json"}})
 .then(r=>r.ok?r.json():null).then(a=>{const s=a&&a.stats;if(!s||!(s.views>0))return;
-const d=(s.daily||[]).map(x=>+x.views||0),m=Math.max(1,...d),w=40,h=14;
-const p=d.map((y,i)=>(d.length>1?i*w/(d.length-1):w/2).toFixed(1)+","+(h-1-(y/m)*(h-2)).toFixed(1)).join(" ");
 const n=new Intl.NumberFormat(undefined,{notation:"compact",maximumFractionDigits:1}).format(s.views);
 const full=new Intl.NumberFormat().format(s.views);
-v.innerHTML=(d.length>1?'<svg aria-hidden="true" width="40" height="14" viewBox="0 0 40 14"><polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="'+p+'"/></svg>':"")+"<b>"+n+"</b><span>views</span>";
+v.innerHTML="<b>"+n+"</b><span>views</span>";
 const t=full+(s.views===1?" view":" views")+" of this page in the last 30 days"+(a.source?" ("+a.source+")":"");
 v.title=t;v.setAttribute("aria-label",t);v.hidden=false}).catch(()=>{})})();</script>`;
 }
@@ -265,7 +263,6 @@ const VIEWS_STYLE = `<style>
 border-left:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.72);font-weight:500;font-variant-numeric:tabular-nums;
 animation:brim-views-in .35s ease both}
 [data-brim-edit-views][hidden]{display:none!important}
-[data-brim-edit-views] svg{color:#fff;flex:none}
 [data-brim-edit-views] b{color:#fff;font-weight:650}
 @keyframes brim-views-in{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){[data-brim-edit-views]{animation:none}}
