@@ -8,10 +8,11 @@ import type { Role, User } from "./accounts.ts";
  * - `templates`: change the template of a content type, shared by the pages of all its items.
  * - `responses`: read and delete what visitors sent through the site's forms.
  * - `settings`: Site Settings (email, redirects).
+ * - `stats`: read the site's visitor statistics (`/admin/api/stats/…`), when the site has a source for them.
  * - `users`: add and remove the site's users, change their roles and reset their access (`/admin/api/users`, which a
  *   host's dashboard calls too). Access tokens are managed with the `brim` CLI, by whoever runs the site.
  */
-export type Permission = "content" | "publish" | "pages" | "templates" | "responses" | "settings" | "users";
+export type Permission = "content" | "publish" | "pages" | "templates" | "responses" | "settings" | "users" | "stats";
 
 export const ROLES: readonly Role[] = ["owner", "editor"];
 
@@ -20,8 +21,8 @@ export const ROLES: readonly Role[] = ["owner", "editor"];
  * pages, reads the forms) without touching its structure or settings.
  */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  owner: ["content", "publish", "pages", "templates", "responses", "settings", "users"],
-  editor: ["content", "publish", "pages", "responses"],
+  owner: ["content", "publish", "pages", "templates", "responses", "settings", "users", "stats"],
+  editor: ["content", "publish", "pages", "responses", "stats"],
 };
 
 export function permissionsOf(role: Role): readonly Permission[] {
@@ -41,4 +42,5 @@ export const REFUSALS: Record<Permission, string> = {
   responses: "Your role cannot see what visitors sent through the forms: ask an owner of the site.",
   settings: "Only the site's owners can change its settings.",
   users: "Only the site's owners can manage its users.",
+  stats: "Your role cannot see the site's visitor statistics: ask an owner of the site.",
 };

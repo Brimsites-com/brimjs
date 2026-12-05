@@ -37,6 +37,7 @@ What the server needs:
 | `BRIM_MEDIA_STORAGE_URL`, `BRIM_MEDIA_PUBLIC_URL`… | Where uploads are kept and served from ([Media](./media.md)) |
 | `BRIM_VIDEO_UPLOADS_URL`, `BRIM_VIDEO_UPLOADS_TOKEN` | A video host, for video uploads from the editor |
 | `BRIM_GOOGLE_ANALYTICS_ID` | A Google Analytics 4 measurement id (`G-…`), for sites with `<Analytics>` ([SEO, pages and feeds](./seo-and-pages.md#visitor-statistics)) |
+| `BRIM_GA4_PROPERTY_ID`, `BRIM_GA4_CREDENTIALS` | A Google Analytics 4 property and a service account's key, for statistics in the editor ([Statistics in the editor](./statistics.md)) |
 | `BRIM_CAPTCHA_SECRET` | The secret of the forms' challenge (Turnstile or hCaptcha) |
 | `BRIM_MEDIA_SITE_URL` | A CDN address for the files of `public/` ([Media](./media.md)) |
 | `BRIM_HOST_SIGN_IN_URL`, `BRIM_HOST_SIGN_IN_NAME` | A host's own sign-in button on the editor's sign-in form ([Users and tokens](./users-and-tokens.md)) |

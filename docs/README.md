@@ -38,6 +38,7 @@ These pages are the human documentation. The brimjs.org website renders them fro
 - [Site MCP](./mcp.md)
 - [Command line](./cli.md)
 - [Deploy](./deploy.md)
+- [Statistics in the editor](./statistics.md)
 - [Versions and license](./versions.md)
 - [License FAQ](./license.md)
 

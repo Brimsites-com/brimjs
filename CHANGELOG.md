@@ -4,6 +4,20 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.8.0
+
+### Added
+
+- **Statistics in the editor**, from the site's Google Analytics 4 property: the editor's bar shows how often the
+  page being edited was seen in the last 30 days, with a line of each day, and opens a Statistics panel with this
+  page and the whole site over 7, 30 or 90 days (visitors, page views and their change, views per day, top pages,
+  where visitors came from). On the live site the Edit this page button shows the page's views too. Set
+  `BRIM_GA4_PROPERTY_ID` (or `brim({ stats: { googleAnalytics: { propertyId } } })`) and a service account's key in
+  `BRIM_GA4_CREDENTIALS` or `BRIM_GA4_CREDENTIALS_FILE`; `docs/statistics.md` walks through it. Without them nothing
+  changes. Only users with the new `stats` permission (owners and editors) can read `/admin/api/stats/page` and
+  `/admin/api/stats/site`; visitors' pages carry nothing extra. Answers are kept 10 minutes on the server. Other
+  sources can implement the `StatsSource` type.
+
 ## 1.7.0
 
 ### Added

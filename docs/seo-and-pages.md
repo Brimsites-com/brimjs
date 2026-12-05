@@ -48,6 +48,8 @@ The texts are props (`text`, `acceptText`, `rejectText`, `policyText`), in the s
 
 Nothing is used for advertising. A choice is asked again after 180 days, and taking it back deletes the cookies.
 
+To read the numbers inside the editor (views of each page, a panel for the whole site), connect the property to Brim: [Statistics in the editor](./statistics.md).
+
 ### Your own statistics scripts
 
 Put any other statistics or tracking script (Plausible, Umami, a pixel, a Tag Manager container) inside `<Tracking>`. It draws them for visitors only: not for whoever is signed in to the editor, and never on the dev server.

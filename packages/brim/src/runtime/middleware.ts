@@ -5,6 +5,8 @@ import { normalizePagePath, pageScope, requestedPage, siteScope, typeScope } fro
 import { itemHead } from "../content/item-head.ts";
 import { redirectFor } from "../content/redirects.ts";
 import { requestUser } from "../server/auth.ts";
+import { statsConfigured } from "../config.ts";
+import { can } from "../auth/permissions.ts";
 import { BrimContext } from "./context.ts";
 import { connect } from "./connect.ts";
 import { withKeptReads } from "../db/cached.ts";
@@ -122,7 +124,15 @@ async function drawPage(context: Parameters<MiddlewareHandler>[0], next: Paramet
   const drawn = reads ? await collectingQueryReads(reads, draw) : await draw();
   // Whoever may edit gets the button: everyone on the dev server, signed-in users on the live site (whose pages are
   // never cached for others, see below). Visitors and a static copy never have it.
-  const response = editing && !context.isPrerendered ? await withEditButton(drawn, context.request, address) : drawn;
+  // The page's views only for someone signed in whose role may read them: never for an anonymous visit, also on the
+  // dev server, where the button itself is there for everyone.
+  const viewer =
+    editing && !context.isPrerendered && statsOn()
+      ? (user ?? (config.mode === "dev" ? await requestUser(brim, context.request) : undefined))
+      : undefined;
+  const showViews = viewer !== undefined && can(viewer, "stats");
+  const response =
+    editing && !context.isPrerendered ? await withEditButton(drawn, context.request, address, showViews) : drawn;
   // What an editor sees must never be stored and shown to visitors.
   if (signedIn && editing) response.headers.set("cache-control", "private, no-store");
   return reads ? learnWhenDrawn(response, pathname, reads, brim.db) : response;
@@ -154,6 +164,10 @@ function learnWhenDrawn(
   return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
+/** Whether the site has visitor statistics, read once: the environment does not change while the server runs. */
+let stats: boolean | undefined;
+const statsOn = (): boolean => (stats ??= config.mode !== "static" && statsConfigured(config.stats));
+
 /** The editor, opened on a page of the site. */
 function editorRedirect(pathname: string): Response {
   const page = normalizePagePath(pathname);
@@ -171,14 +185,26 @@ function editorRedirect(pathname: string): Response {
  * It sits at the bottom centre and keeps out of the way: it slides away while the page is scrolled down and comes
  * back when it is scrolled up, when the pointer nears the bottom edge, at the end of the page, or when it takes the
  * keyboard focus. Without its script (a site's CSP) it simply stays.
+ *
+ * With `stats` (the site reads visitor statistics, see `StatsOptions`) it also shows how often the page was seen in
+ * the last 30 days, asked from the editor's API by the browser once the page is there. It is given only to someone
+ * signed in with the `stats` permission, and until the numbers come (or when the page has no visits) nothing shows.
  */
-async function withEditButton(response: Response, request: Request, pathname: string): Promise<Response> {
+async function withEditButton(
+  response: Response,
+  request: Request,
+  pathname: string,
+  stats = false,
+): Promise<Response> {
   const type = response.headers.get("content-type") ?? "";
   if (!type.includes("text/html") || response.status !== 200) return response;
   if (request.headers.get("sec-fetch-dest") === "iframe") return response;
   const html = await response.text();
   const page = normalizePagePath(pathname);
-  const button = `<a href="/admin/edit${page === "/" ? "" : page}" data-brim-edit-button title="Only you see this: open this page in the editor">${EDIT_ICON}<span>Edit this page</span></a>${EDIT_BUTTON_STYLE}${EDIT_BUTTON_SCRIPT}`;
+  const views = stats ? "<span data-brim-edit-views hidden></span>" : "";
+  const button =
+    `<a href="/admin/edit${page === "/" ? "" : page}" data-brim-edit-button title="Only you see this: open this page in the editor">${EDIT_ICON}<span>Edit this page</span>${views}</a>` +
+    `${EDIT_BUTTON_STYLE}${EDIT_BUTTON_SCRIPT}${stats ? viewsScript(page) : ""}`;
   const body = html.includes("</body>")
     ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${button}</body>`)
     : html + button;
@@ -215,3 +241,32 @@ addEventListener("scroll",()=>{const y=scrollY,d=y-last;if(Math.abs(d)<6)return;
 show(d<0||y<80||atEnd()||b.matches(":focus-visible"))},{passive:true});
 addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&e.clientY>innerHeight-110)show(true)},{passive:true});
 b.addEventListener("focus",()=>show(true))})();</script>`;
+
+/**
+ * Fills the button's views: the number of the last 30 days and a line of each day's views. JSON in a script is kept
+ * from closing it (`<` written as `\u003c`).
+ */
+function viewsScript(page: string): string {
+  const path = JSON.stringify(page).replaceAll("<", "\\u003c");
+  return `${VIEWS_STYLE}<script>(()=>{const v=document.querySelector("[data-brim-edit-views]");if(!v||!window.fetch)return;
+fetch("/admin/api/stats/page?days=30&path="+encodeURIComponent(${path}),{credentials:"same-origin",headers:{accept:"application/json"}})
+.then(r=>r.ok?r.json():null).then(a=>{const s=a&&a.stats;if(!s||!(s.views>0))return;
+const d=(s.daily||[]).map(x=>+x.views||0),m=Math.max(1,...d),w=40,h=14;
+const p=d.map((y,i)=>(d.length>1?i*w/(d.length-1):w/2).toFixed(1)+","+(h-1-(y/m)*(h-2)).toFixed(1)).join(" ");
+const n=new Intl.NumberFormat(undefined,{notation:"compact",maximumFractionDigits:1}).format(s.views);
+const full=new Intl.NumberFormat().format(s.views);
+v.innerHTML=(d.length>1?'<svg aria-hidden="true" width="40" height="14" viewBox="0 0 40 14"><polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="'+p+'"/></svg>':"")+"<b>"+n+"</b><span>views</span>";
+const t=full+(s.views===1?" view":" views")+" of this page in the last 30 days"+(a.source?" ("+a.source+")":"");
+v.title=t;v.setAttribute("aria-label",t);v.hidden=false}).catch(()=>{})})();</script>`;
+}
+
+const VIEWS_STYLE = `<style>
+[data-brim-edit-views]{display:inline-flex!important;align-items:center;gap:6px;margin-left:5px;padding-left:12px;
+border-left:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.72);font-weight:500;font-variant-numeric:tabular-nums;
+animation:brim-views-in .35s ease both}
+[data-brim-edit-views][hidden]{display:none!important}
+[data-brim-edit-views] svg{color:#fff;flex:none}
+[data-brim-edit-views] b{color:#fff;font-weight:650}
+@keyframes brim-views-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){[data-brim-edit-views]{animation:none}}
+</style>`;

@@ -1303,7 +1303,7 @@ describe("page settings for search, sharing and access", () => {
 
 describe("roles", () => {
   const EDITOR = "editor@example.test";
-  const signInAsEditor = async (permissions = ["content", "publish", "pages", "responses"]): Promise<string> => {
+  const signInAsEditor = async (permissions = ["content", "publish", "pages", "responses", "stats"]): Promise<string> => {
     const response = await call("POST", "/admin/api/session", { body: { email: EDITOR, password: PASSWORD } }); // betterleaks:allow
     expect(((await response.json()) as { permissions: string[] }).permissions).toEqual(permissions);
     return (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
@@ -1316,7 +1316,7 @@ describe("roles", () => {
     const response = await call("GET", "/admin/api/session", { cookie: await signIn() });
     expect(await response.json()).toMatchObject({
       user: { role: "owner" },
-      permissions: ["content", "publish", "pages", "templates", "responses", "settings", "users"],
+      permissions: ["content", "publish", "pages", "templates", "responses", "settings", "users", "stats"],
     });
   });
 

@@ -112,6 +112,9 @@ beforeAll(async () => {
       BRIM_MEDIA_PUBLIC_URL: "https://media.example/site-1",
       BRIM_MEDIA_RESIZE: "{url}?width={width}",
       BRIM_GOOGLE_ANALYTICS_ID: "G-TEST123456",
+      // Visitor statistics set up: signed-in editors get the views beside "Edit this page", nobody else.
+      BRIM_GA4_PROPERTY_ID: "412345678",
+      BRIM_GA4_CREDENTIALS: JSON.stringify({ client_email: "reader@example.test", private_key: "test" }), // betterleaks:allow
       BRIM_MEDIA_SHARP: "1",
     },
     stdio: "ignore",
@@ -495,10 +498,15 @@ describe("built server", () => {
     expect(page.headers.get("location")).toBe("/admin/edit/about");
     expect((await send("GET", "/edit")).headers.get("location")).toBe("/admin/edit");
     expect((await send("GET", "/admin")).headers.get("location")).toBe("/admin/edit");
-    expect(await (await send("GET", "/")).text()).not.toContain("data-brim-edit-button");
+    const visitorPage = await (await send("GET", "/")).text();
+    expect(visitorPage).not.toContain("data-brim-edit-button");
+    expect(visitorPage).not.toContain("data-brim-edit-views");
+    expect(visitorPage).not.toContain("/admin/api/stats");
     // A signed-in editor opening a page gets the button; the same page in the editor's frame does not.
     const signedIn = await (await send("GET", "/about", undefined, { cookie, "sec-fetch-dest": "document" })).text();
     expect(signedIn).toContain('<a href="/admin/edit/about" data-brim-edit-button');
+    expect(signedIn).toContain("<span data-brim-edit-views hidden></span></a>");
+    expect(signedIn).toContain('/admin/api/stats/page?days=30&path="+encodeURIComponent("/about")');
     const framed = await (await send("GET", "/about", undefined, { cookie, "sec-fetch-dest": "iframe" })).text();
     expect(framed).not.toContain("data-brim-edit-button");
   });

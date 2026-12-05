@@ -54,6 +54,8 @@ import {
   faviconType,
 } from "../config.ts";
 import { VideoHost, parseNewVideo } from "./video-host.ts";
+import { CachedStatsSource } from "../stats/cache.ts";
+import { STATS_DAYS, type StatsDays, type StatsSource } from "../stats/source.ts";
 import type { Mailer } from "../mail/mailer.ts";
 import { MailSettingsStore } from "../mail/settings.ts";
 import {
@@ -153,6 +155,11 @@ export interface AdminOptions {
   videoUploads?: VideoUploadsOptions | undefined;
   /** A host's own sign-in, offered on the sign-in form beside the password (`BRIM_HOST_SIGN_IN_URL`). */
   hostSignIn?: HostSignIn | undefined;
+  /**
+   * Where visitor statistics come from (Google Analytics, see `stats/ga4.ts`, or any other `StatsSource`). Its answers
+   * are kept some minutes. Without one, the editor shows no statistics.
+   */
+  stats?: StatsSource | undefined;
   /** Sends the site's email; Site Settings shows who sends and can send a test. */
   mailer?: Mailer | undefined;
   /** The icons the editor offers. Without it: Brim's own set. */
@@ -228,6 +235,7 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
   const formFiles = options.formFiles && new FormFiles(options.formFiles, () => brim.forms.secret());
 
   const videos = VideoHost.from(options.videoUploads, options.fetch);
+  const stats = options.stats && new CachedStatsSource(options.stats);
   const oauthRoutes = createOAuthRoutes({
     brim,
     rateLimiter,
@@ -385,6 +393,14 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
   function videoHost(): VideoHost {
     if (!videos) throw new HttpError(501, "Video uploads are not set up for this site. Paste a video link instead.");
     return videos;
+  }
+
+  /** A period the editor may ask statistics for: 7, 30 (when not said) or 90 days. */
+  function statsDays(value: string | null): StatsDays {
+    if (value === null || value === "") return 30;
+    const days = Number(value);
+    if (!(STATS_DAYS as readonly number[]).includes(days)) throw new ValidationError('"days" must be 7, 30 or 90.');
+    return days as StatsDays;
   }
 
   function mediaStore(): MediaStore {
@@ -821,6 +837,8 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
           // `query` below: the query parameters each page and route reads.
           ...(options.queryParams ? ["query-params"] : []),
           ...(videos ? ["video-uploads"] : []),
+          // `/admin/api/stats/…`: visitor statistics for the editor, from the site's analytics.
+          ...(stats ? ["stats"] : []),
           // Forms can take files from visitors only where the site has a private place to keep them.
           ...(formFiles ? ["form-files"] : []),
         ],
@@ -962,6 +980,30 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
      * The AI apps connected with OAuth: one's own, or everyone's for an owner who asks with `?all` (a host's dashboard
      * does, with an owner's token). With the MCP's address, which is what a person pastes into the app.
      */
+    /**
+     * Views of one page over a period (`?path=/about&days=30`), for the editor's bar and the "Edit this page" button.
+     * `stats` is null when the site has no source for statistics, or no visits of that page: nothing is shown then.
+     */
+    "GET /stats/page": async (request) => {
+      await allowed(request, "stats");
+      const query = new URL(request.url).searchParams;
+      const path = query.get("path") ?? "";
+      if (!path.startsWith("/") || path.length > 1000) throw new ValidationError('"path" must be a page\'s address.');
+      if (!stats) return json({ source: null, stats: null });
+      return json({
+        source: stats.name,
+        stats: await stats.page(normalizePagePath(path), statsDays(query.get("days"))),
+      });
+    },
+
+    /** The whole site over a period (`?days=7|30|90`): visitors, views, each day, top pages and where visits came from. */
+    "GET /stats/site": async (request) => {
+      await allowed(request, "stats");
+      const days = statsDays(new URL(request.url).searchParams.get("days"));
+      if (!stats) return json({ source: null, stats: null });
+      return json({ source: stats.name, stats: await stats.site(days) });
+    },
+
     "GET /connections": async (request) => {
       const user = await currentUser(request);
       const all = new URL(request.url).searchParams.has("all");

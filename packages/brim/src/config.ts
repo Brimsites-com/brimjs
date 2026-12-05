@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { splitDatabaseUrl } from "./db/url.ts";
 import type { IconsOptions } from "./icons/library.ts";
@@ -46,6 +46,18 @@ export interface MailOptions {
   url?: string | undefined;
   /** Sent to the mail service as `Authorization: Bearer <token>`. `BRIM_MAIL_TOKEN` wins over it. */
   token?: string | undefined; // betterleaks:allow
+}
+
+/**
+ * Visitor statistics in the editor, read from the site's Google Analytics 4 property with a service account that has
+ * Viewer access to it ("Visitor statistics" in the docs). The property id is not secret and may be written here; the
+ * key is a secret and only ever comes from the environment where the server runs. Without both, nothing is shown.
+ */
+export interface StatsOptions {
+  googleAnalytics?: {
+    /** The property's number (Admin → Property details), e.g. `"412345678"`. `BRIM_GA4_PROPERTY_ID` wins over it. */
+    propertyId?: string | undefined;
+  };
 }
 
 /** A color of the site's brand: offered first wherever the editor picks a color, never changed there. */
@@ -201,6 +213,11 @@ export interface BrimOptions extends DatabaseOptions {
    */
   analytics?: { countSignedIn?: boolean };
   /**
+   * Where the editor reads visitor statistics from, shown to the site's users only: views of the page being edited,
+   * a panel with the whole site's numbers, a badge beside "Edit this page". See `StatsOptions`.
+   */
+  stats?: StatsOptions;
+  /**
    * Who the site is, set in code: its name, how page titles are written, what a page without its own
    * description or share image falls back to, its theme color and its favicon. See `IdentityOptions`.
    */
@@ -298,6 +315,52 @@ export function resolveVideoUploads(options: VideoUploadsOptions = {}): VideoUpl
   if (!url) return undefined;
   const token = process.env.BRIM_VIDEO_UPLOADS_TOKEN ?? options.token; // betterleaks:allow
   return { url, token };
+}
+
+/** Where the editor reads statistics from, read when the server starts; `undefined` leaves them off. */
+export type StatsConfig = { googleAnalytics: import("./stats/ga4.ts").GoogleAnalyticsConfig };
+
+/** The property id from the environment or the config, as digits; `undefined` when there is none. */
+function statsPropertyId(options: StatsOptions | undefined): string | undefined {
+  // An empty variable is no variable: the config's id is used then.
+  const id = (process.env.BRIM_GA4_PROPERTY_ID?.trim() || options?.googleAnalytics?.propertyId || "")
+    .trim()
+    .replace(/^properties\//, "");
+  return /^\d{1,20}$/.test(id) ? id : undefined;
+}
+
+/** Whether statistics are set up, without reading the key: for pages, which only decide whether to ask for them. */
+export function statsConfigured(options: StatsOptions | undefined): boolean {
+  return (
+    statsPropertyId(options) !== undefined &&
+    Boolean((process.env.BRIM_GA4_CREDENTIALS ?? "").trim() || (process.env.BRIM_GA4_CREDENTIALS_FILE ?? "").trim())
+  );
+}
+
+/**
+ * The statistics source: a GA4 property id (`BRIM_GA4_PROPERTY_ID` or `stats.googleAnalytics.propertyId`) and the
+ * key of a service account allowed to view it: its JSON in `BRIM_GA4_CREDENTIALS` (as downloaded, or base64), or the
+ * path to the file in `BRIM_GA4_CREDENTIALS_FILE`. A key that cannot be read leaves statistics off, with a warning.
+ */
+export function resolveStats(options: StatsOptions | undefined): StatsConfig | undefined {
+  const propertyId = statsPropertyId(options);
+  if (!propertyId) return undefined;
+  const inline = (process.env.BRIM_GA4_CREDENTIALS ?? "").trim();
+  const file = (process.env.BRIM_GA4_CREDENTIALS_FILE ?? "").trim();
+  if (!inline && !file) return undefined;
+  try {
+    let text = inline || readFileSync(file, "utf8");
+    if (!text.trim().startsWith("{")) text = Buffer.from(text, "base64").toString("utf8");
+    const key = JSON.parse(text) as { client_email?: unknown; private_key?: unknown };
+    if (typeof key.client_email !== "string" || typeof key.private_key !== "string") throw new Error("no key");
+    return { googleAnalytics: { propertyId, clientEmail: key.client_email, privateKey: key.private_key } }; // betterleaks:allow
+  } catch {
+    console.warn(
+      "[brim] Visitor statistics are off: the Google Analytics key cannot be read. Set BRIM_GA4_CREDENTIALS to the " +
+        "service account's JSON key (or BRIM_GA4_CREDENTIALS_FILE to its path).",
+    );
+    return undefined;
+  }
 }
 
 /**

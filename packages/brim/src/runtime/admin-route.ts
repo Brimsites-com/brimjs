@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import type { APIRoute } from "astro";
 import config from "virtual:brim/config";
 import routes from "virtual:brim/routes";
-import { resolveHostSignIn, resolveMail, resolveMedia, resolveVideoUploads } from "../config.ts";
+import { resolveHostSignIn, resolveMail, resolveMedia, resolveStats, resolveVideoUploads } from "../config.ts";
 import { upgradeFieldValues } from "../content/block-values.ts";
 import { adoptLanguageScopes } from "../content/language-scopes.ts";
 import { storageFiles } from "../content/media.ts";
@@ -15,6 +15,7 @@ import { connect } from "./connect.ts";
 import { siteFormFiles } from "./form-files.ts";
 import { icons } from "./icons.ts";
 import { siteQueryRules } from "./query-store.ts";
+import { statsSource } from "../stats/index.ts";
 
 /**
  * `/admin` on the built server: the editor, its API and the site's MCP, the same handler the dev server uses.
@@ -47,6 +48,7 @@ async function create(): Promise<AdminHandler> {
     thumbnail: mediaThumbnail,
     videoUploads: resolveVideoUploads(config.videoUploads),
     hostSignIn: resolveHostSignIn(),
+    stats: statsSource(resolveStats(config.stats)),
     mailer: new Mailer(resolveMail(config.mail)),
     icons,
     brandColors: config.brandColors ?? [],

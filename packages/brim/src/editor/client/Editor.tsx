@@ -11,6 +11,7 @@ import {
   type ItemDraft,
   type NewPage,
   type NodeRef,
+  type PageStats,
   type PageTemplateInfo,
   type SeoSettings,
   type SiteLocales,
@@ -36,6 +37,7 @@ import { SiteMap } from "./SiteMap.tsx";
 import { type OwnSeo, PageSettings } from "./PageSettings.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { HistoryPanel } from "./HistoryPanel.tsx";
+import { StatsPanel } from "./StatsPanel.tsx";
 import { SiteSettings } from "./SiteSettings.tsx";
 import { isComposing } from "./keys.ts";
 import {
@@ -55,6 +57,7 @@ import {
   Toolbar,
   type Viewport,
   leavingChosen,
+  pageTitle,
 } from "./Toolbar.tsx";
 import { normalizePagePath } from "../../content/ids.ts";
 import { itemPagePath, readItemPath } from "../../server/locales.ts";
@@ -370,6 +373,11 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
   const [connectedAppsOpen, setConnectedAppsOpen] = useState(false);
   const [settingFocus, setSettingFocus] = useState<string | undefined>(undefined);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  /** Whether the site has visitor statistics this user may read (`stats` in /admin/api/info and in their role). */
+  const [statsOn, setStatsOn] = useState(false);
+  /** The views of the page being edited, last 30 days; null when there are none or the site has no statistics. */
+  const [pageStats, setPageStats] = useState<PageStats | null>(null);
   /**
    * Page settings opened with the toolbar's button. Beside the page they show whenever nothing else does; on a phone,
    * where the panel covers the page, only when asked for, like any panel.
@@ -812,6 +820,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
     if (!element) return;
     setSiteSettingsOpen(false);
     setHistoryOpen(false);
+    setStatsOpen(false);
     setPageSettingsAsked(false);
 
     const typed = isEditedInPlace(element) && !(templateMode && isField(element));
@@ -1182,6 +1191,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
   function openSetting(name: string): void {
     select(null);
     setHistoryOpen(false);
+    setStatsOpen(false);
     setSettingFocus(name);
     setSiteSettingsOpen(true);
   }
@@ -1442,6 +1452,30 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
     );
   }, []);
 
+  // Statistics are offered when the site reads them from its analytics and the user's role may see them.
+  useEffect(() => {
+    if (!user.permissions.includes("stats")) return;
+    let current = true;
+    void loadSiteInfo().then((info) => current && setStatsOn(info.capabilities.includes("stats")));
+    return () => {
+      current = false;
+    };
+  }, [user]);
+
+  // The views of the page being edited, for the bar; nothing shows until they come, or when there are none.
+  useEffect(() => {
+    setPageStats(null);
+    if (!statsOn) return;
+    let current = true;
+    api.pageStats(path, 30).then(
+      (answer) => current && setPageStats(answer.stats),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [statsOn, path]);
+
   // Whether the loaded page is an item's page; a page that is not has no template to edit.
   useEffect(() => {
     if (types.length === 0) return;
@@ -1524,10 +1558,21 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
   const panelAsked =
     siteSettingsOpen ||
     historyOpen ||
+    statsOpen ||
     pageSettingsAsked ||
     Boolean(selected && hasSettings(selected) && !typingInPlace);
   // The side panel is always there: the selected element's settings, or else the page's, with its item's fields.
-  const sidebar = historyOpen ? (
+  const sidebar = statsOpen ? (
+    <StatsPanel
+      path={path}
+      pageName={(address) => {
+        const known = pages.find((page) => page.path === address);
+        return pageTitle(address, known?.title);
+      }}
+      onOpenPage={(address) => navigate(address)}
+      onClose={() => setStatsOpen(false)}
+    />
+  ) : historyOpen ? (
     <HistoryPanel
       path={path}
       onRestored={() => {
@@ -1680,7 +1725,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
           status={status}
           drafts={draftControls}
           siteMapOpen={siteMapOpen}
-          pageSettingsOpen={!siteSettingsOpen && !historyOpen && !(selected && hasSettings(selected))}
+          pageSettingsOpen={!siteSettingsOpen && !historyOpen && !statsOpen && !(selected && hasSettings(selected))}
           onSiteMap={() => setSiteMapOpen(!siteMapOpen)}
           onContent={() => browse()}
           newTypes={user.permissions.includes("content") ? types.filter((type) => !type.vocabulary) : []}
@@ -1695,11 +1740,13 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
             select(null);
             setSiteSettingsOpen(false);
             setHistoryOpen(false);
+            setStatsOpen(false);
             setPageSettingsAsked(!pageSettingsAsked);
           }}
           onHistory={() => {
             select(null);
             setSiteSettingsOpen(false);
+            setStatsOpen(false);
             setHistoryOpen(true);
           }}
           onSiteSettings={
@@ -1708,6 +1755,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
               ? () => {
                   select(null);
                   setHistoryOpen(false);
+                  setStatsOpen(false);
                   setSiteSettingsOpen(true);
                 }
               : undefined
@@ -1718,6 +1766,18 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
             void finishTextEdit()
               .then(() => api.signOut())
               .then(onSignedOut)
+          }
+          views={pageStats}
+          statsOpen={statsOpen}
+          onStats={
+            statsOn
+              ? () => {
+                  select(null);
+                  setSiteSettingsOpen(false);
+                  setHistoryOpen(false);
+                  setStatsOpen(!statsOpen);
+                }
+              : undefined
           }
           languages={languageChoice}
           onLanguage={(code, fill) => void switchLanguage(code, fill)}

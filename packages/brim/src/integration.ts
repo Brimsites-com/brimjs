@@ -12,6 +12,7 @@ import {
   resolveMail,
   resolveOutput,
   resolveHostSignIn,
+  resolveStats,
   resolveVideoUploads,
   checkMedia,
   resolveBrandColors,
@@ -39,6 +40,7 @@ import { ADMIN_PATH, createAdminHandler } from "./server/handler.ts";
 import type { LocaleConfig } from "./server/locales.ts";
 import { toNodeMiddleware } from "./server/node.ts";
 import { type QueryRules, parseQueryRules, undeclaredQueryReads } from "./server/query-params.ts";
+import { statsSource } from "./stats/index.ts";
 import { VERSION } from "./version.ts";
 
 export type { BrimOptions };
@@ -176,6 +178,8 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           brandColors,
           identity,
           codeTheme: options.code?.theme,
+          // As written in the config; BRIM_GA4_PROPERTY_ID and the key are read when the server starts.
+          stats: options.stats,
           countSignedIn: options.analytics?.countSignedIn === true,
           // The public key only; BRIM_CAPTCHA_SECRET is read when the server starts.
           captcha: resolveCaptcha(options.forms?.captcha),
@@ -386,6 +390,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           formFiles,
           videoUploads: resolveVideoUploads(options.videoUploads),
           hostSignIn: resolveHostSignIn(),
+          stats: statsSource(resolveStats(options.stats)),
           mailer,
           icons,
           brandColors,

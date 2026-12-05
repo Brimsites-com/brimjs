@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ContentType, SitePage, User, Visibility } from "./api.ts";
+import type { ContentType, PageStats, SitePage, User, Visibility } from "./api.ts";
 import {
   ChevronDownIcon,
   DesktopIcon,
@@ -16,6 +16,7 @@ import {
   UndoIcon,
 } from "./icons.tsx";
 import { Menu } from "./Menu.tsx";
+import { Sparkline, compactNumber } from "./StatsPanel.tsx";
 import { type Theme, useTheme } from "./theme.ts";
 
 export type Viewport = "desktop" | "tablet" | "mobile";
@@ -101,6 +102,9 @@ export function Toolbar({
   onLanguage,
   template,
   onEditTemplate,
+  views,
+  statsOpen = false,
+  onStats,
 }: {
   user: User;
   page: SitePage;
@@ -135,6 +139,11 @@ export function Toolbar({
   template?: { title: string; note: string; onDone: () => void } | undefined;
   /** Set on the page of an item whose type's template can be edited. */
   onEditTemplate?: (() => void) | undefined;
+  /** This page's views of the last 30 days, when the site has statistics and the page was seen. */
+  views?: PageStats | null | undefined;
+  statsOpen?: boolean;
+  /** Opens the site's statistics; absent when the site has none, or the user may not read them. */
+  onStats?: (() => void) | undefined;
 }) {
   const isPublic = page.visibility === "published";
   /** The eye was pressed with unsaved changes: the page as visitors see it would not show them. */
@@ -300,6 +309,23 @@ export function Toolbar({
                 </button>
               )}
             </Menu>
+            {views && views.views > 0 && (
+              <button
+                type="button"
+                className="toolbar-views-pill"
+                aria-pressed={statsOpen}
+                aria-label={`${views.views} views in the last 30 days: open statistics`}
+                title={`${views.views.toLocaleString()} ${views.views === 1 ? "view" : "views"} in the last 30 days, ${views.daily
+                  .slice(-7)
+                  .reduce((sum, day) => sum + day.views, 0)
+                  .toLocaleString()} in the last 7. Open statistics`}
+                onClick={onStats}
+              >
+                <Sparkline values={views.daily.map((day) => day.views)} width={34} height={14} />
+                <span className="toolbar-views-count">{compactNumber(views.views)}</span>
+                <span className="toolbar-views-label">views</span>
+              </button>
+            )}
             {onEditTemplate && (
               <button
                 type="button"
@@ -463,6 +489,19 @@ export function Toolbar({
               >
                 History
               </button>
+              {onStats && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="brim-editor-menu__item"
+                  onClick={() => {
+                    close();
+                    onStats();
+                  }}
+                >
+                  Statistics
+                </button>
+              )}
               {onSiteSettings && (
                 <button
                   type="button"

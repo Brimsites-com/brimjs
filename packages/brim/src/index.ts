@@ -38,6 +38,7 @@ export {
 } from "./server/handler.ts";
 export { type QueryRules, composeQueryRules } from "./server/query-params.ts";
 export { toNodeMiddleware } from "./server/node.ts";
+export type { DailyCount, PageStats, SiteStats, StatsDays, StatsSource } from "./stats/source.ts";
 export type { LocaleConfig } from "./server/locales.ts";
 export { blockDefinitions } from "./blocks/schemas/index.ts";
 export {

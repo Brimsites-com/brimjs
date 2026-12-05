@@ -145,6 +145,11 @@ Run commands yourself rather than asking the person to. When you do give them on
 Never write a password or a token into a file of this project. To let someone sign in, give them a one-time link:
 `npx brim user link <email>`. The site is in git: commit as you go.
 
+Visitor numbers in the editor come from the site's Google Analytics 4 property, read with a service account's key
+(`BRIM_GA4_PROPERTY_ID` and `BRIM_GA4_CREDENTIALS` where the server runs). When the person asks for them, walk them
+through `node_modules/@brimsites/brimjs/docs/statistics.md`; the key is as secret as a password and never goes in a
+file of this project.
+
 ## Images and imported material
 
 Pictures of items (products, projects, articles) are uploads: `npx brim media add <files…>` or the MCP's

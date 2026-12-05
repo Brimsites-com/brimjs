@@ -68,7 +68,29 @@ export interface User {
   permissions: Permission[];
 }
 
-export type Permission = "content" | "publish" | "pages" | "templates" | "responses" | "settings" | "users";
+export type Permission =
+  | "content"
+  | "publish"
+  | "pages"
+  | "templates"
+  | "responses"
+  | "settings"
+  | "users"
+  | "stats";
+
+export type {
+  DailyCount,
+  PageStats,
+  SiteStats,
+  StatsDays,
+} from "../../stats/source.ts";
+
+/** What `/admin/api/stats/…` answers: `stats` is null when the site has no statistics, or none for this. */
+export interface StatsAnswer<T> {
+  /** Who the numbers come from ("Google Analytics"), or null when nothing is set up. */
+  source: string | null;
+  stats: T | null;
+}
 
 /** A change in the site's history, as the History panel lists it. */
 export interface HistoryEntry {
@@ -421,6 +443,15 @@ export const api = {
   /** The icons of one set whose name contains the search, the first of them. */
   searchIcons: (set: string, search: string) =>
     request<IconSearch>("GET", `/icons/${encodeURIComponent(set)}?q=${encodeURIComponent(search)}`),
+  /** Views of one page over a period, from the site's analytics (`stats` capability). */
+  pageStats: (path: string, days: import("../../stats/source.ts").StatsDays = 30) =>
+    request<StatsAnswer<import("../../stats/source.ts").PageStats>>(
+      "GET",
+      `/stats/page?days=${days}&path=${encodeURIComponent(path)}`,
+    ),
+  /** The whole site over a period: visitors, views, each day, top pages, where visits came from. */
+  siteStats: (days: import("../../stats/source.ts").StatsDays) =>
+    request<StatsAnswer<import("../../stats/source.ts").SiteStats>>("GET", `/stats/site?days=${days}`),
   /** What this site can do; `video-uploads` is there when a video host is set up. */
   info: () => request<SiteInfo>("GET", "/info"),
   createVideo: (file: { name: string; size: number; type: string }) =>
