@@ -24,14 +24,19 @@
     font-size: 0.875em;
   }
 
-  /* Only in the editor: where an image without a picture yet is, so it can be selected. */
+  /*
+   * Only in the editor: where an image without a picture yet is, so it can be selected. As wide as the place the
+   * picture will take (the whole block), and never taller than a screen's share of it.
+   */
   .brim-image__empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32rem;
-    max-width: 100%;
+    box-sizing: border-box;
+    width: 100%;
     aspect-ratio: 16 / 9;
+    min-height: 8rem;
+    max-height: min(24rem, 60vh);
     padding: 1rem;
     border: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
     background: color-mix(in srgb, currentColor 6%, transparent);

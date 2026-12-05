@@ -4,6 +4,13 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.5.1
+
+### Fixed
+
+- **An image block without a picture** shows its "No image yet" box across the whole block in the editor, where it
+  stayed 32rem wide on the left of a wider block; it keeps a 16:9 shape, at most 24rem (or 60% of the screen) high.
+
 ## 1.5.0
 
 ### Added
