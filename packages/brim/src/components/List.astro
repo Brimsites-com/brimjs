@@ -1,0 +1,54 @@
+---
+import { defaultScope } from "../runtime/request-state.ts";
+import type { NodeScope } from "../runtime/context.ts";
+import type { ListRow } from "../content/types.ts";
+import { assertNodeId } from "../content/ids.ts";
+import { type ListRowProps, listRows, markRow } from "../content/list-rows.ts";
+
+/**
+ * A list whose rows the owner adds, removes and reorders, inside a design that stays the code's: the features of a
+ * pricing card, the steps of a process, the figures of a band. The code writes one row, as a function of the item it
+ * shows and of the row, and gives each Brim element in it a node id of the row (`row.id("text")`), so every row keeps
+ * its own words:
+ *
+ *   <List nodeId="plan-features" as="ul" class="plan__features" items={["Audit", "Roadmap"]} max={8}>
+ *     {(feature: string, row: ListRowProps) => (
+ *       <li><Text nodeId={row.id("text")} as="span">{feature}</Text></li>
+ *     )}
+ *   </List>
+ *
+ * A row the owner adds starts from the code's item of the row it was added after, and is then retyped like any other.
+ * Once the owner changes the list, their rows are used: an item added to `items` later shows only on a list never
+ * changed.
+ */
+interface Props {
+  nodeId: string;
+  /** The rows the code starts with: each is given to the function that draws a row. */
+  items: readonly unknown[];
+  as?: string;
+  scope?: NodeScope;
+  /** The fewest rows the owner may leave; 1 by default. */
+  min?: number;
+  /** The most rows the owner may add; 100 at most. */
+  max?: number;
+  [attribute: string]: unknown;
+}
+
+const { nodeId, items, as: Tag = "div", scope = defaultScope(), min = 1, max = 100, ...attributes } = Astro.props;
+assertNodeId(nodeId);
+const saved = Astro.locals.brim.read("list", nodeId, scope);
+const rows: ListRow[] = listRows(items.length, saved?.rows);
+const editing = Astro.locals.brim.editing;
+const drawn: string[] = [];
+for (const [index, row] of rows.entries()) {
+  const props: ListRowProps = { key: row.key, index, id: (name) => `${nodeId}-${row.key}-${name}` };
+  const html = await Astro.slots.render("default", [items[row.from], props]);
+  // The editor finds each row by its first element, to move, copy or remove it.
+  drawn.push(editing ? markRow(html, row.key) : html);
+}
+const limits = editing ? { "data-brim-list-min": String(min), "data-brim-list-max": String(Math.min(max, 100)) } : {};
+---
+
+<Tag {...attributes} {...Astro.locals.brim.marker("list", nodeId, scope, { rows })} {...limits}>
+  <Fragment set:html={drawn.join("")} />
+</Tag>

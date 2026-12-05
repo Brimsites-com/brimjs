@@ -130,6 +130,13 @@ export async function runSeed(folder: string, target: SeedTarget, dryRun: boolea
   }));
   for (const entry of entries) {
     mapSources(entry.data, (src) => {
+      if (isLocalFile(src) && extname(src).toLowerCase() === ".svg") {
+        // Uploads are pictures only: an SVG can carry scripts. A drawing stays a file of the design, in public/.
+        throw new Error(
+          `${folder}/${src}: an item's picture cannot be an SVG. Convert it to WebP (or PNG), or keep the drawing ` +
+            "in public/ as part of the design.",
+        );
+      }
       if (isLocalFile(src) && !existsSync(join(root, src))) throw new Error(`${folder}/${src} does not exist.`);
       return src;
     });

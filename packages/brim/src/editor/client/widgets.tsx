@@ -523,6 +523,26 @@ export interface MediaFolder {
 export const MediaFolderContext = createContext<MediaFolder | undefined>(undefined);
 
 /**
+ * The shape (width / height) of the box the selected picture fills on the page, where the page crops it to fill it:
+ * the focus pickers light the part of the picture that is in sight there. Undefined where nothing is cropped.
+ */
+export const CropContext = createContext<number | undefined>(undefined);
+
+/** The part of a picture (fractions of it) in sight in a box of another shape it covers, at a focus. */
+function visiblePart(
+  picture: number,
+  box: number,
+  focus: ImageFocus,
+): { left: number; top: number; width: number; height: number } {
+  if (box < picture) {
+    const width = box / picture;
+    return { left: (1 - width) * (focus.x / 100), top: 0, width, height: 1 };
+  }
+  const height = picture / box;
+  return { left: 0, top: (1 - height) * (focus.y / 100), width: 1, height };
+}
+
+/**
  * The image picker: upload a file (or drop one on the box), choose one already uploaded,
  * or paste an address. Stores the image's address.
  *
@@ -842,6 +862,12 @@ function FocusFrame({
   const dragging = useRef(false);
   const dot = useRef<HTMLButtonElement>(null);
   const shown = moving ?? { x, y };
+  const box = useContext(CropContext);
+  const loaded = useRef(false);
+  // The part in sight on the page, where the page crops the picture and it has loaded (its shape is then known).
+  const part =
+    box && loaded.current && Math.abs(box - ratio) / ratio > 0.02 ? visiblePart(ratio, box, shown) : undefined;
+  const whole = box !== undefined && loaded.current && !part;
 
   // Once the saved point arrives, it is drawn instead of the moving one.
   useEffect(() => {
@@ -883,72 +909,101 @@ function FocusFrame({
   }
 
   return (
-    <div
-      ref={frame}
-      className="focus-frame"
-      style={{ "--focus-x": `${shown.x}%`, "--focus-y": `${shown.y}%`, "--focus-ratio": ratio } as React.CSSProperties}
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        // The point takes the focus, so the arrow keys fine-tune where the click put it.
-        dot.current?.focus({ preventScroll: true });
-        dragging.current = true;
-        const point = pointAt(event.clientX, event.clientY);
-        if (point) show(point);
-      }}
-      onPointerMove={(event) => {
-        if (!dragging.current) return;
-        // The button was let go where this frame did not hear it: the drag is over.
-        if ((event.buttons & 1) === 0) return settle();
-        const point = pointAt(event.clientX, event.clientY);
-        if (point) show(point);
-      }}
-      onPointerUp={settle}
-      onPointerCancel={settle}
-      onLostPointerCapture={settle}
-    >
-      {image && (
-        <img
-          src={image}
-          alt=""
-          draggable={false}
-          onLoad={(event) => {
-            const { naturalWidth, naturalHeight } = event.currentTarget;
-            if (naturalWidth > 0 && naturalHeight > 0) setRatio(naturalWidth / naturalHeight);
-          }}
-        />
-      )}
-      <button
-        ref={dot}
-        type="button"
-        className="focus-point"
-        aria-label={`Focus point, ${shown.x}% from the left and ${shown.y}% from the top. Use the arrow keys to move it.`}
-        onKeyDown={(event) => {
-          const step = event.shiftKey ? 10 : 1;
-          const move: Record<string, [number, number]> = {
-            ArrowLeft: [-step, 0],
-            ArrowRight: [step, 0],
-            ArrowUp: [0, -step],
-            ArrowDown: [0, step],
-          };
-          const delta = move[event.key];
-          if (!delta) return;
+    <>
+      <div
+        ref={frame}
+        className="focus-frame"
+        style={
+          { "--focus-x": `${shown.x}%`, "--focus-y": `${shown.y}%`, "--focus-ratio": ratio } as React.CSSProperties
+        }
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
           event.preventDefault();
-          show({ x: clamp(shown.x + delta[0], 0, 100), y: clamp(shown.y + delta[1], 0, 100) });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          // The point takes the focus, so the arrow keys fine-tune where the click put it.
+          dot.current?.focus({ preventScroll: true });
+          dragging.current = true;
+          const point = pointAt(event.clientX, event.clientY);
+          if (point) show(point);
         }}
-        onKeyUp={(event) => {
-          if (event.key.startsWith("Arrow")) commit(moving);
+        onPointerMove={(event) => {
+          if (!dragging.current) return;
+          // The button was let go where this frame did not hear it: the drag is over.
+          if ((event.buttons & 1) === 0) return settle();
+          const point = pointAt(event.clientX, event.clientY);
+          if (point) show(point);
         }}
-        onBlur={() => commit(moving)}
-      />
-    </div>
+        onPointerUp={settle}
+        onPointerCancel={settle}
+        onLostPointerCapture={settle}
+      >
+        {image && (
+          <img
+            src={image}
+            alt=""
+            draggable={false}
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (naturalWidth > 0 && naturalHeight > 0) {
+                loaded.current = true;
+                setRatio(naturalWidth / naturalHeight);
+              }
+            }}
+          />
+        )}
+        {part && (
+          <span className="focus-shade" aria-hidden="true">
+            <span
+              className="focus-window"
+              style={{
+                left: `${part.left * 100}%`,
+                top: `${part.top * 100}%`,
+                width: `${part.width * 100}%`,
+                height: `${part.height * 100}%`,
+              }}
+            />
+          </span>
+        )}
+        <button
+          ref={dot}
+          type="button"
+          className="focus-point"
+          aria-label={`Focus point, ${shown.x}% from the left and ${shown.y}% from the top. Use the arrow keys to move it.`}
+          onKeyDown={(event) => {
+            const step = event.shiftKey ? 10 : 1;
+            const move: Record<string, [number, number]> = {
+              ArrowLeft: [-step, 0],
+              ArrowRight: [step, 0],
+              ArrowUp: [0, -step],
+              ArrowDown: [0, step],
+            };
+            const delta = move[event.key];
+            if (!delta) return;
+            event.preventDefault();
+            show({ x: clamp(shown.x + delta[0], 0, 100), y: clamp(shown.y + delta[1], 0, 100) });
+          }}
+          onKeyUp={(event) => {
+            if (event.key.startsWith("Arrow")) commit(moving);
+          }}
+          onBlur={() => commit(moving)}
+        />
+      </div>
+      {(part || whole) && (
+        <p className="focus-note">
+          {whole
+            ? "The page shows the whole picture here, so the focus changes nothing."
+            : part && part.width < 1
+              ? "Lit: what the page shows. It cuts the sides, so only moving left or right changes it."
+              : "Lit: what the page shows. It cuts the top and bottom, so only moving up or down changes it."}
+        </p>
+      )}
+    </>
   );
 }
 
 /**
- * The image widget's picture when it keeps a focus: the picture to click, how a wide and a square crop show it,
- * and a way back to the middle. Right after a picture is chosen it says what the click does.
+ * The image widget's picture when it keeps a focus: the picture to click, lit where the page shows it, and a way
+ * back to the middle. Right after a picture is chosen it says what the click does.
  */
 function ImageFocusPicker({
   image,
@@ -963,37 +1018,21 @@ function ImageFocusPicker({
 }) {
   const x = focus?.x ?? 50;
   const y = focus?.y ?? 50;
-  // The crops follow the point while it moves, before it is saved.
-  const [preview, setPreview] = useState<ImageFocus>();
-  const position = `${preview?.x ?? x}% ${preview?.y ?? y}%`;
   return (
     <div className="image-focus">
-      <FocusFrame
-        image={image}
-        x={x}
-        y={y}
-        onPreview={setPreview}
-        onChange={(nextX, nextY) => onChange({ x: nextX, y: nextY })}
-      />
+      <FocusFrame image={image} x={x} y={y} onChange={(nextX, nextY) => onChange({ x: nextX, y: nextY })} />
       <p className="field-description" data-prompt={prompt || undefined}>
         {prompt
           ? "Click the part of the picture that must stay in sight when the site crops it."
           : "Click the picture to choose the part that stays in sight when it is cropped."}
       </p>
-      <div className="focus-footer">
-        <span className="focus-crops" aria-hidden="true">
-          <img src={image} alt="" style={{ objectPosition: position }} />
-          <img src={image} alt="" style={{ objectPosition: position }} />
-        </span>
-        <button
-          type="button"
-          className="focus-reset"
-          disabled={x === 50 && y === 50}
-          onClick={() => onChange({ x: 50, y: 50 })}
-        >
-          Center
-        </button>
-      </div>
+      {(x !== 50 || y !== 50) && (
+        <div className="focus-footer">
+          <button type="button" className="focus-reset" onClick={() => onChange({ x: 50, y: 50 })}>
+            Back to the middle
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1028,7 +1067,7 @@ export function FocusWidget({
           {currentX}% {currentY}%{x === undefined ? " inherited" : ""}
         </span>
         <button type="button" className="focus-reset" onClick={() => onChange(50, 50)}>
-          Center
+          Back to the middle
         </button>
       </div>
     </div>

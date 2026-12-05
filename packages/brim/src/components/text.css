@@ -1,6 +1,19 @@
 /* Presentation choices of a text: drop cap, quotes, oversized. Applied only when the owner turns one on. */
 /* In the `brim` layer: any CSS of the site wins over it, whatever its selectors. */
 @layer brim {
+  /*
+   * Words the owner types can be longer than the code expected (a long name, an address, a word typed in a hurry):
+   * they go onto a new line instead of widening the page and making a phone scroll sideways. Headings and paragraphs
+   * may also grow narrower than such a word (inside a grid or a flex row); table cells only wrap, so columns stay legible.
+   */
+  :where(body) {
+    overflow-wrap: break-word;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6, p, li, blockquote, figcaption) {
+    overflow-wrap: anywhere;
+  }
+
   [data-brim-text][data-drop-cap]::first-letter {
     float: left;
     margin: 0.05em 0.08em 0 0;

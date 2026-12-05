@@ -1,5 +1,5 @@
 ---
-import { iconNames } from "@brimsites/brimjs";
+import { type ListRowProps, iconNames } from "@brimsites/brimjs";
 import {
   Accordion,
   Button,
@@ -10,6 +10,7 @@ import {
   Image,
   ImageGallery,
   Link,
+  List,
   Listing,
   Map,
   Motion,
@@ -183,6 +184,32 @@ const photos = [
     </div>
   </section>
 
+  <section class="section section--tinted" id="list">
+    <div class="container stack">
+      <h2>List</h2>
+      <p class="lead">
+        A list the owner lengthens, shortens and reorders from the toolbar of any of its lines, while each line keeps
+        the design written here once.
+      </p>
+      <List
+        nodeId="demo-list"
+        as="ul"
+        class="checklist"
+        items={["A design that is yours, in code", "Every word editable in the browser", "Hosted wherever you like"]}
+        max={8}
+      >
+        {(point: string, row: ListRowProps) => (
+          <li>
+            <Icon nodeId={row.id("icon")} icon="check" />
+            <Text nodeId={row.id("text")} as="span">
+              {point}
+            </Text>
+          </li>
+        )}
+      </List>
+    </div>
+  </section>
+
   <section class="section" id="content">
     <div class="container">
       <h2>Listing</h2>
@@ -214,6 +241,20 @@ const photos = [
 </Site>
 
 <style>
+  .checklist {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .checklist li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
   .motion-demo {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));

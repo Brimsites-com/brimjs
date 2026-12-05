@@ -78,8 +78,13 @@ const BLOCKS_MODULE = "blocks/index.ts";
 
 /** Sets `html.brim-motion` before the page is drawn; see the "astro:config:setup" hook. */
 function motionSwitch(editor: boolean): string {
-  const inEditor = editor ? '!(self!==top&&top.location.pathname.startsWith("/admin/edit"))&&' : "";
-  return `try{if(${inEditor}!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("brim-motion")}catch(e){}`;
+  const still = '!matchMedia("(prefers-reduced-motion: reduce)").matches';
+  if (!editor) return `try{if(${still})document.documentElement.classList.add("brim-motion")}catch(e){}`;
+  // Inside the editor the page is marked `brim-editor` instead, for the site's own CSS.
+  return (
+    'try{var c=document.documentElement.classList;if(self!==top&&top.location.pathname.startsWith("/admin/edit"))' +
+    `c.add("brim-editor");else if(${still})c.add("brim-motion")}catch(e){}`
+  );
 }
 
 export default function brim(options: BrimOptions = {}): AstroIntegration {
@@ -120,7 +125,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
         mode = command === "dev" ? "dev" : resolveOutput(options);
         // `html.brim-motion` on every page whose movement may play: scripts run, the page is not inside the editor,
         // and the visitor did not ask for less motion. <Motion> and the site's own CSS animations play only under it.
-        // A static build has no editor to look for.
+        // Inside the editor it sets `html.brim-editor` instead. A static build has no editor to look for.
         injectScript("head-inline", motionSwitch(mode !== "static"));
         // The site's address from its host when the code names none (`BRIM_SITE_URL`, e.g. its domain on Brimsites):
         // canonical links, the sitemap, feeds and shared pictures then name the address visitors use.

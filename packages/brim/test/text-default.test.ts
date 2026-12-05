@@ -243,4 +243,52 @@ describe("a Text's default content on the built server", () => {
 
     expect(headingOf(await (await send("GET", "/")).text())).toBe(before);
   });
+
+  it("draws a List's rows from the code, then in the owner's order, copies and all", async () => {
+    const features = (html: string) =>
+      [...html.matchAll(/<span[^>]*data-brim-node="([^"]+)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}`);
+    const before = await (await send("GET", "/list")).text();
+    expect(before).toContain('<ul class="features">');
+    expect(before).not.toContain("data-brim");
+    expect(before.match(/<li class="feature">/g)).toHaveLength(3);
+
+    const editing = await (await send("GET", "/list", undefined, true)).text();
+    expect(editing).toMatch(/<ul class="features"[^>]*data-brim-kind="list"[^>]*data-brim-list-max="4"/);
+    expect(editing).toMatch(/<li data-brim-row="1" class="feature">/);
+    expect(features(editing)).toEqual(["features-1-text=Audit", "features-2-text=Roadmap", "features-3-text=Training"]);
+
+    // The owner moves Training first, removes Roadmap and adds a copy of Audit, then retypes the copy.
+    const rows = [
+      { key: "3", from: 2 },
+      { key: "1", from: 0 },
+      { key: "nab12", from: 0 },
+    ];
+    const list = { path: "/list", scope: "page", nodeId: "features", kind: "list", value: { rows } };
+    expect((await send("PUT", "/admin/api/nodes", list, true)).status).toBe(200);
+    const copy = {
+      path: "/list",
+      scope: "page",
+      nodeId: "features-nab12-text",
+      kind: "text",
+      value: { text: "Support" },
+    };
+    expect((await send("PUT", "/admin/api/nodes", copy, true)).status).toBe(200);
+    const after = await (await send("GET", "/list", undefined, true)).text();
+    expect(features(after)).toEqual([
+      "features-3-text=Training",
+      "features-1-text=Audit",
+      "features-nab12-text=Support",
+    ]);
+
+    const broken = {
+      ...list,
+      value: {
+        rows: [
+          { key: "1", from: 0 },
+          { key: "1", from: 1 },
+        ],
+      },
+    };
+    expect((await send("PUT", "/admin/api/nodes", broken, true)).status).toBe(422);
+  });
 });

@@ -17,6 +17,11 @@ import {
   TextWidget,
 } from "./fields.tsx";
 import type { Schema } from "./kinds.ts";
+import { CheckIcon, ChevronDownIcon, TrashIcon } from "./icons.tsx";
+import { Menu } from "./Menu.tsx";
+import { imageField } from "../../content/item-image.ts";
+
+const SAVE_HINT = `Saves without changing who sees it (${navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"}+S)`;
 import { GalleryFieldWidget } from "./ImagesWidget.tsx";
 import { LinkWidget } from "./LinkWidget.tsx";
 import { dropTransferred, insertTransferred, readBlocks, readTransfer } from "./rich-text.ts";
@@ -200,9 +205,76 @@ export function ItemForm({
             <h2>{(typedTitle ?? draft.title).trim() || (isNew ? `Untitled ${singular}` : item.title)}</h2>
           </div>
           <div className="cb-item-form__actions">
-            <button type="button" className="cb-toolbar-btn" onClick={leaving(onCancel)}>
-              {dirty ? "Cancel" : "Close"}
-            </button>
+            {/* Who sees it, as the editor's bar says it: the menu publishes or unpublishes. */}
+            <Menu
+              label="Who can see this"
+              className="toolbar-status-pill"
+              trigger={
+                <>
+                  <span className="toolbar-status-dot" data-state={draft.visibility} />
+                  <span className="toolbar-status-text">{published ? "Published" : isNew ? "Draft" : "Private"}</span>
+                  <ChevronDownIcon />
+                </>
+              }
+            >
+              {(close) =>
+                (
+                  [
+                    ["published", "Published", "Visitors see it"],
+                    ["private", "Private", "Only the editor"],
+                  ] as const
+                ).map(([visibility, label, note]) => (
+                  <button
+                    key={visibility}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={draft.visibility === visibility}
+                    className="brim-editor-menu__item cb-visibility-option"
+                    disabled={!canPublish && visibility === "published"}
+                    onClick={() => {
+                      close();
+                      if (draft.visibility !== visibility || isNew) save(visibility);
+                    }}
+                  >
+                    <span className="toolbar-status-dot" data-state={visibility} />
+                    <span>{label}</span>
+                    <code>{note}</code>
+                    {draft.visibility === visibility && <CheckIcon />}
+                  </button>
+                ))
+              }
+            </Menu>
+            {isNew && canPublish && (
+              <button type="button" className="cb-toolbar-btn" title={SAVE_HINT} onClick={() => save("private")}>
+                Save as draft
+              </button>
+            )}
+            {/* With nothing changed there is nothing to press: it says so, quietly. */}
+            {dirty || isNew ? (
+              <button
+                type="button"
+                className="cb-new-btn"
+                title={SAVE_HINT}
+                onClick={() => save(isNew && canPublish ? "published" : draft.visibility)}
+              >
+                {isNew ? (canPublish ? "Publish" : "Save as draft") : "Save changes"}
+              </button>
+            ) : (
+              <span className="cb-item-form__saved" role="status">
+                <CheckIcon /> All changes saved
+              </span>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="cb-toolbar-btn danger cb-item-form__delete"
+                title={`Delete ${singular}`}
+                aria-label={`Delete ${singular}`}
+                onClick={onDelete}
+              >
+                <TrashIcon />
+              </button>
+            )}
           </div>
         </header>
         {languages && (
@@ -238,6 +310,18 @@ export function ItemForm({
             })}
           </div>
         )}
+        {error && (
+          <p className="field-error cb-item-form__error" role="alert">
+            {error}
+          </p>
+        )}
+        {Object.keys(missing).length > 0 && (
+          <p className="field-error cb-item-form__error" role="alert">
+            {Object.keys(missing).length === 1
+              ? "One field still needs filling in."
+              : `${Object.keys(missing).length} fields still need filling in.`}
+          </p>
+        )}
         <div className="cb-item-form__body">
           <div className="cb-item-form__main">
             <ItemFields
@@ -249,68 +333,8 @@ export function ItemForm({
               missing={missing}
             />
           </div>
-          <aside className="cb-item-form__aside" aria-label="Status and details">
+          <aside className="cb-item-form__aside" aria-label="Picture and details">
             <section className="cb-item-form__card">
-              <div className="cb-item-form__status">
-                <span className={`cb-badge cb-badge-status ${draft.visibility}`}>
-                  {published ? "Published" : isNew ? "Draft" : "Private"}
-                </span>
-                <span className="field-description">
-                  {published
-                    ? type.article && publishedOn
-                      ? `Out since ${formatDate(publishedOn)}.`
-                      : "Visitors see it."
-                    : "Only people signed in to the editor see it."}
-                </span>
-              </div>
-              {error && (
-                <p className="field-error cb-item-form__error" role="alert">
-                  {error}
-                </p>
-              )}
-              {Object.keys(missing).length > 0 && (
-                <p className="field-error cb-item-form__error" role="alert">
-                  {Object.keys(missing).length === 1
-                    ? "One field still needs filling in."
-                    : `${Object.keys(missing).length} fields still need filling in.`}
-                </p>
-              )}
-              <div className="cb-item-form__buttons">
-                {published ? (
-                  <>
-                    <button type="button" className="cb-new-btn" onClick={() => save("published")}>
-                      {dirty ? "Save changes" : "Saved"}
-                    </button>
-                    {canPublish && (
-                      <button type="button" className="cb-toolbar-btn" onClick={() => save("private")}>
-                        Unpublish
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {canPublish && (
-                      <button type="button" className="cb-new-btn" onClick={() => save("published")}>
-                        Publish
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={canPublish ? "cb-toolbar-btn" : "cb-new-btn"}
-                      onClick={() => save("private")}
-                    >
-                      {isNew ? "Save as draft" : "Save"}
-                    </button>
-                  </>
-                )}
-              </div>
-              <p className="cb-item-form__hint">
-                <kbd>{navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"}</kbd> <kbd>S</kbd> saves without changing who
-                sees it
-              </p>
-            </section>
-            <section className="cb-item-form__card">
-              <h3 className="cb-item-form__card-title">{type.article ? "Article" : "Details"}</h3>
               <ItemFields
                 type={type}
                 draft={draft}
@@ -320,11 +344,6 @@ export function ItemForm({
                 liveTitle={typedTitle ?? undefined}
               />
             </section>
-            {onDelete && (
-              <button type="button" className="cb-toolbar-btn danger cb-item-form__delete" onClick={onDelete}>
-                Delete {singular}
-              </button>
-            )}
           </aside>
         </div>
       </form>
@@ -372,8 +391,12 @@ export function ItemFields({
   useEffect(() => setTypedTitle(null), [draft.title]);
   // Blocks are added and arranged on the item's page, where they are seen: no place for them in a form.
   const shown = type.fields.filter((field) => field.type !== "blocks");
-  const main = shown.filter((field) => !DETAIL_FIELDS.has(field.name));
-  const details = shown.filter((field) => DETAIL_FIELDS.has(field.name));
+  // The type's one picture sits beside the fields, at the top of the details, whatever its name.
+  const images = shown.filter((field) => field.type === "image");
+  const picture = images.length === 1 ? images[0]?.name : imageField(type);
+  const isDetail = (field: ContentField) => DETAIL_FIELDS.has(field.name) || field.name === picture;
+  const main = shown.filter((field) => !isDetail(field));
+  const details = shown.filter(isDetail).sort((a, b) => Number(b.name === picture) - Number(a.name === picture));
   const field = (field: ContentField) => (
     <ItemField
       key={field.name}
@@ -412,14 +435,15 @@ export function ItemFields({
   );
 
   if (part === "main") return [title, ...main.map(field)];
-  if (part === "details") return [address, ...details.map(field)];
+  // The address comes last: it is set once, and follows the title until then.
+  if (part === "details") return [...details.map(field), address];
   return (
     <>
       {title}
       {main.map(field)}
       <h4 className="brim-item-fields__heading">{type.article ? "Article" : "Details"}</h4>
-      {address}
       {details.map(field)}
+      {address}
     </>
   );
 }

@@ -41,6 +41,27 @@ function countUp(element: HTMLElement): void {
   }
 }
 
+/** A CSS time (`700ms`, `.9s`) in milliseconds, or `fallback`. */
+function milliseconds(value: string, fallback: number): number {
+  const number = parseFloat(value);
+  if (!Number.isFinite(number)) return fallback;
+  return value.trim().endsWith("ms") ? number : number * 1000;
+}
+
+/**
+ * Once it has moved in, the element (or the last of its staggered children) gives its transitions back to the site:
+ * `data-brim-motion-done` drops the preset's transition and delay, so a hover the site animates reacts at once.
+ */
+function finish(element: HTMLElement): void {
+  const style = getComputedStyle(element);
+  const duration = milliseconds(style.getPropertyValue("--brim-motion-duration"), 700);
+  const delay = milliseconds(style.getPropertyValue("--brim-motion-delay"), 0);
+  const stagger = element.hasAttribute("data-stagger")
+    ? milliseconds(style.getPropertyValue("--brim-motion-stagger"), 0) * Math.max(0, element.children.length - 1)
+    : 0;
+  setTimeout(() => element.setAttribute("data-brim-motion-done", ""), duration + delay + stagger + 100);
+}
+
 /** Parallax for browsers without scroll-driven animations: the same drift, from the element's place in the window. */
 function driftWithScroll(elements: HTMLElement[]): void {
   if (elements.length === 0 || CSS.supports("animation-timeline: view()")) return;
@@ -83,7 +104,10 @@ function start(): void {
           if (element.hasAttribute("data-brim-motion-in")) continue;
           element.setAttribute("data-brim-motion-in", "");
           if (element.dataset.brimMotion === "count") countUp(element);
-          if (!element.hasAttribute("data-repeat")) observer.unobserve(element);
+          if (!element.hasAttribute("data-repeat")) {
+            observer.unobserve(element);
+            if (element.dataset.brimMotion !== "count") finish(element);
+          }
         } else if (element.hasAttribute("data-repeat") && entry.boundingClientRect.top > 0) {
           // Out of sight below the window: ready to move in again when scrolled back down to.
           element.removeAttribute("data-brim-motion-in");

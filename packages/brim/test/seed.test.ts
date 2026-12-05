@@ -206,6 +206,14 @@ describe("brim seed and brim seed --export", () => {
     await expect(runSeed(folder, target(), true)).rejects.toThrow(/images\/lipsa\.webp does not exist/);
   });
 
+  it("refuses an SVG picture with what to do instead", async () => {
+    writeFileSync(
+      join(folder, "category.json"),
+      JSON.stringify([{ title: "Mozaic", data: { image: { src: "images/art.svg", alt: "" } } }]),
+    );
+    await expect(runSeed(folder, target(), true)).rejects.toThrow(/cannot be an SVG\. Convert it to WebP/);
+  });
+
   it("writes the site's items and their pictures into the seed folder, and reads them back the same", async () => {
     mkdirSync(join(folder, "images"));
     writeFileSync(join(folder, "images", "ceramica.png"), PNG);

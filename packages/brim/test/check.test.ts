@@ -697,3 +697,26 @@ describe("brim check: English words on a site in another language", () => {
     ).toEqual([]);
   });
 });
+
+describe("brim check: field names Brim refuses", () => {
+  it("fails on a camelCase or dashed field name before the page does, and suggests one", () => {
+    const report = check({
+      "src/site-settings.ts": [
+        "export const siteSettings = defineSiteSettings({",
+        "  fields: [",
+        '    { name: "email", label: "Email", type: "email" },',
+        '    { name: "mapUrl", label: "Map", type: "url" },',
+        "  ],",
+        "});",
+      ].join("\n"),
+      "src/content-types/job.ts": '{ type: "text", name: "apply-link", label: "Apply" }',
+    });
+    const found = report.findings.filter((finding) => finding.rule === "field-name");
+    expect(found.map(({ file, line, severity }) => ({ file, line, severity }))).toEqual([
+      { file: "src/content-types/job.ts", line: 1, severity: "error" },
+      { file: "src/site-settings.ts", line: 4, severity: "error" },
+    ]);
+    expect(found[1]?.message).toContain('"map_url"');
+    expect(found[0]?.message).toContain('"apply_link"');
+  });
+});

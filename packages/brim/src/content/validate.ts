@@ -6,6 +6,8 @@ import { TEXT_TAGS } from "./rich-text.ts";
 import type {
   FooterGroup,
   FooterValue,
+  ListRow,
+  ListValue,
   ImageValue,
   InlineNode,
   LinkValue,
@@ -53,6 +55,7 @@ export function parseNodeValue<K extends NodeKind>(kind: K, input: unknown): Nod
     link: parseLink,
     navbar: parseNavbar,
     footer: parseFooter,
+    list: parseList,
   };
   if (!Object.hasOwn(parsers, kind)) throw new ValidationError(`Unknown node kind "${kind}".`);
   return parsers[kind](record(input, "value"));
@@ -91,6 +94,28 @@ export function parseSeo(input: unknown): SeoSettings {
     ...(flag("noindex") && { noindex: true }),
     ...(flag("nofollow") && { nofollow: true }),
   };
+}
+
+/** The longest a list may grow, and the shape of a row's key, which goes into its elements' node ids. */
+export const MAX_LIST_ROWS = 100;
+export const LIST_ROW_KEY = /^[a-z0-9]{1,12}$/;
+
+function parseList(value: Record<string, unknown>): ListValue {
+  const keys = new Set<string>();
+  const rows = list(value.rows, "rows", MAX_LIST_ROWS).map((entry): ListRow => {
+    const row = record(entry, "rows");
+    const key = typeof row.key === "string" ? row.key : "";
+    if (!LIST_ROW_KEY.test(key))
+      throw new ValidationError('Each row needs a "key" of 1 to 12 lowercase letters or digits.');
+    if (keys.has(key)) throw new ValidationError(`Two rows have the key "${key}".`);
+    keys.add(key);
+    const from = row.from ?? 0;
+    if (typeof from !== "number" || !Number.isInteger(from) || from < 0 || from >= MAX_LIST_ROWS) {
+      throw new ValidationError('"from" must be the position of one of the code\'s items, from 0.');
+    }
+    return { key, from };
+  });
+  return { rows };
 }
 
 function parseText(value: Record<string, unknown>): TextValue {

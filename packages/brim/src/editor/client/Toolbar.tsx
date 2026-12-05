@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ContentType, SitePage, User, Visibility } from "./api.ts";
 import {
   ChevronDownIcon,
@@ -53,11 +54,16 @@ export interface DraftControls {
   /** Text typed on the page that is not in the drafts yet: Save saves it first. */
   typing: boolean;
   saving: boolean;
-  onSave: () => void;
+  /** Saves every draft; true once all of them are saved. */
+  onSave: () => Promise<boolean>;
   onDiscard: () => void;
   onUndo?: (() => void) | undefined;
   onRedo?: (() => void) | undefined;
 }
+
+/** Set once the owner chose to leave without saving, so the browser's own "Leave site?" does not ask a second time. */
+let leaveChosen = false;
+export const leavingChosen = (): boolean => leaveChosen;
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? "⌘" : "Ctrl+";
@@ -131,6 +137,13 @@ export function Toolbar({
   onEditTemplate?: (() => void) | undefined;
 }) {
   const isPublic = page.visibility === "published";
+  /** The eye was pressed with unsaved changes: the page as visitors see it would not show them. */
+  const [leaving, setLeaving] = useState(false);
+  const unsaved = drafts.count > 0 || drafts.typing;
+  const view = (): void => {
+    leaveChosen = true;
+    window.location.assign(page.path);
+  };
 
   return (
     <header className="brim-editor-toolbar">
@@ -255,7 +268,6 @@ export function Toolbar({
                       }}
                     >
                       <span>{type.singular}</span>
-                      <code>{type.hasPage ? "Opens on its page" : "A form to fill in"}</code>
                     </button>
                   ))
                 }
@@ -366,21 +378,62 @@ export function Toolbar({
           className="brim-toolbar-btn brim-toolbar-btn--action brim-toolbar-save"
           title={drafts.count > 0 || drafts.typing ? `Save, so visitors see the changes (${MOD}S)` : "Nothing to save"}
           disabled={(drafts.count === 0 && !drafts.typing) || drafts.saving}
-          onClick={drafts.onSave}
+          onClick={() => void drafts.onSave()}
         >
           {drafts.saving ? "Saving…" : "Save"}
         </button>
         <span className="toolbar-separator" />
         <a
           className="brim-toolbar-btn brim-toolbar-btn--icon toolbar-preview"
+          // Back to the page as visitors see it, in this tab: its "Edit this page" button comes back here.
           href={page.path}
-          target="_blank"
-          rel="noreferrer"
-          title="Preview page"
-          aria-label="Preview page"
+          title="View the page"
+          aria-label="View the page"
+          onClick={(event) => {
+            if (!unsaved || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            setLeaving(true);
+          }}
         >
           <EyeIcon />
         </a>
+        {leaving && (
+          <div className="cb-modal-overlay" onClick={() => setLeaving(false)}>
+            <div
+              className="cb-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="brim-leave-title"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.key === "Escape" && setLeaving(false)}
+            >
+              <h3 id="brim-leave-title">Save before viewing the page?</h3>
+              <p>
+                {drafts.count > 0
+                  ? `You have ${drafts.count} unsaved ${drafts.count === 1 ? "change" : "changes"}.`
+                  : "You are still typing a change."}{" "}
+                Visitors only see them once you save. If you don't, they wait here as a draft.
+              </p>
+              <div className="cb-modal-actions">
+                <button type="button" className="cb-toolbar-btn" onClick={() => setLeaving(false)}>
+                  Cancel
+                </button>
+                <button type="button" className="cb-toolbar-btn" onClick={view}>
+                  View without saving
+                </button>
+                <button
+                  type="button"
+                  className="cb-new-btn"
+                  autoFocus
+                  disabled={drafts.saving}
+                  onClick={() => void drafts.onSave().then((saved) => saved && view())}
+                >
+                  {drafts.saving ? "Saving…" : "Save and view"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <span className="toolbar-separator" />
         {!template && (
           <button

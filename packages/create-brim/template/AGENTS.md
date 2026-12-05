@@ -3,7 +3,9 @@
 This is an Astro site made editable with Brim.js. Read `README.md` for the layout of the project.
 
 Brim's documentation ships with it, in `node_modules/@brimsites/brimjs/docs/` (one file per topic: `motion.md`,
-`listing-and-search.md`, `seed.md`, `cli.md`…). Read the topic there before reading Brim's source.
+`listing-and-search.md`, `seed.md`, `cli.md`…). Read the topic there before reading Brim's source. `reference.md`
+there is written from Brim's code: every component's props, the functions that read content and their types, the icon
+names and the CSS classes of Brim's blocks.
 
 ## How content works
 
@@ -67,6 +69,10 @@ Brim's documentation ships with it, in `node_modules/@brimsites/brimjs/docs/` (o
   search and pages stay in the address. Style it with `class` like any element. A card's texts come from the item
   (`<Text item={item} field="title">`, `<Image bare item={item} field="image" …>`), never written into the card: a
   word typed there is the same on every card and the owner cannot change it per item.
+- A list inside a section the owner may lengthen, shorten or reorder (a plan's features, the steps of a process,
+  figures, the points of a "why us") is a `<List>` whose row is written once, with node ids from `row.id("…")`;
+  never `items.map(…)` over texts fixed in the code, where the owner can retype a line but never add or remove one.
+  Things written once and shown in several places (team members, testimonials, case studies) stay a content type.
 - Starting items (products, articles, a vocabulary's terms) go in `seed/<type>.json` with pictures in
   `seed/images/`, named in the JSON from that folder (`"images/sofa.jpg"`), added with `npx brim seed` while the
   dev server runs (`--dry-run` first); it needs no owner signed in. It only adds what is
@@ -106,7 +112,9 @@ The site is judged by how it looks and moves the first time it is opened. Build 
   number counts up). Presets: fade, rise, drop, slide-left, slide-right, zoom, blur, clip, parallax, count, with
   `delay`, `duration`, `distance` and `repeat`. It stands still in the editor, so the owner can click every word, and
   for visitors who asked for less motion. The site's own CSS animations hang on the same switch, `html.brim-motion`,
-  which Brim sets on every page whose movement may play (`:root.brim-motion .marquee { animation: … }`). A strip that rolls by itself (logos, words) is
+  which Brim sets on every page whose movement may play (`:root.brim-motion .marquee { animation: … }`); inside the
+  editor the page has `html.brim-editor` instead, e.g. to lay out slides one under the other while the owner edits.
+  A strip that rolls by itself (logos, words) is
   `<Carousel variant="continuous">`; a page that fades into the next is `@view-transition { navigation: auto; }` in
   `src/styles/global.css`. Never hide content with your own CSS until a script shows it: in the editor it stays
   hidden. For movement no preset gives (a timeline tied to the scroll, springs), add the `motion` package (MIT; a

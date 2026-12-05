@@ -14,6 +14,8 @@ import {
 import {
   ArrowLeftIcon,
   DragIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   EyeIcon,
   FolderIcon,
   GridViewIcon,
@@ -361,6 +363,15 @@ export function ContentBrowser({
     else setForm({ type, ...(data && { data }) });
   }
 
+  function goBack(): void {
+    if (form || reading) {
+      setForm(null);
+      setFormError(undefined);
+      setReading(null);
+    } else if (folder !== null) openFolder(null);
+    else onBack();
+  }
+
   function openFolder(key: string | null): void {
     // Going somewhere leaves what is open: an item's form or a form message would otherwise stay over the folder.
     setForm(null);
@@ -501,21 +512,34 @@ export function ContentBrowser({
       <header className="cb-header">
         <div className="cb-header-inner">
           <div className="cb-header-left">
-            <button type="button" className="cb-back-btn" onClick={() => leaveForm(onBack)}>
+            {/* One step back: from an item's form or a message to its list, from a folder to all content, then to the page. */}
+            <button type="button" className="cb-back-btn" onClick={() => leaveForm(goBack)}>
               <ArrowLeftIcon />
               Back
             </button>
             <nav className="cb-breadcrumbs" aria-label="Location">
-              <button type="button" className="cb-breadcrumb" aria-label="All content" onClick={() => openFolder(null)}>
+              <button
+                type="button"
+                className="cb-breadcrumb"
+                aria-label="Back to the page"
+                title="Back to the page"
+                onClick={() => leaveForm(onBack)}
+              >
                 <HomeIcon />
               </button>
-              {(folderType || folder === RESPONSES || folder === PAGES) && (
+              <span className="cb-breadcrumb-separator">/</span>
+              {folderType || folder === RESPONSES || folder === PAGES ? (
                 <>
+                  <button type="button" className="cb-breadcrumb" onClick={() => leaveForm(() => openFolder(null))}>
+                    All content
+                  </button>
                   <span className="cb-breadcrumb-separator">/</span>
                   <span className="cb-breadcrumb current">
                     {folderType?.label ?? (folder === PAGES ? "Pages" : "Form responses")}
                   </span>
                 </>
+              ) : (
+                <span className="cb-breadcrumb current">All content</span>
               )}
             </nav>
           </div>
@@ -906,7 +930,7 @@ export function ContentBrowser({
                                   disabled={orderIndex(entry.id) <= 0}
                                   onClick={() => void moveItem(entry.id, orderIndex(entry.id) - 1)}
                                 >
-                                  ↑
+                                  <ChevronUpIcon />
                                 </button>
                                 <button
                                   type="button"
@@ -916,11 +940,21 @@ export function ContentBrowser({
                                   disabled={orderIndex(entry.id) >= orderCount() - 1}
                                   onClick={() => void moveItem(entry.id, orderIndex(entry.id) + 1)}
                                 >
-                                  ↓
+                                  <ChevronDownIcon />
                                 </button>
                               </span>
                             )}
-                            <TypeIcon entry={entry} />
+                            {coverOf(entry) ? (
+                              <img
+                                className="cb-row-thumb"
+                                src={coverOf(entry)}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            ) : (
+                              <TypeIcon entry={entry} />
+                            )}
                             <span className="cb-name-title">{entry.title || "Untitled"}</span>
                             {locales && entry.item && (
                               <span className="cb-badge cb-badge-language">
@@ -983,6 +1017,14 @@ export function ContentBrowser({
                         {entry.typeLabel}
                         {entry.count !== undefined && ` · ${entry.count} ${entry.count === 1 ? "item" : "items"}`}
                       </span>
+                      {/* Who sees it and where, as the editor's bar says it for the page open there. */}
+                      {entry.path && entry.visibility && (
+                        <span className="cb-card-meta">
+                          <span className="toolbar-status-dot" data-state={entry.visibility} />
+                          {entry.visibility === "published" ? "Public" : "Private"}
+                          <code title={entry.path}>{entry.path}</code>
+                        </span>
+                      )}
                       {entry.tags && entry.tags.length > 0 && (
                         <EntryTags tags={entry.tags} active={tag} onPick={setTag} />
                       )}
@@ -1062,8 +1104,9 @@ function typeKind(typeLabel: string): "folder" | "page" | "custom" {
   return typeLabel === "Page" ? "page" : "custom";
 }
 
-/** The item's own picture, for its card. */
+/** The item's own picture, or the preview image set for a page, for its card. */
 function coverOf(entry: Entry): string | undefined {
+  if (entry.page) return entry.page.seo.image || undefined;
   return entry.type && entry.item ? itemImage(entry.type, entry.item) : undefined;
 }
 

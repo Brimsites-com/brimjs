@@ -116,6 +116,13 @@ const bareLoading = priority
 const given = width !== undefined || height !== undefined;
 const drawnWidth = given ? width : measuredWidth;
 const drawnHeight = given ? height : measuredHeight;
+// A bare image with no picture yet, drawn only where it can be edited: an empty place the size the site's CSS gives
+// it, never the browser's broken-picture icon.
+const EMPTY_PICTURE = {
+  src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+  srcset: undefined,
+  "data-brim-empty": "",
+};
 ---
 
 {bare ? (
@@ -129,6 +136,7 @@ const drawnHeight = given ? height : measuredHeight;
       height={drawnHeight}
       style={style || undefined}
       data-brim-bare={Astro.locals.brim.editing ? "" : undefined}
+      {...(!settings.url && EMPTY_PICTURE)}
       {...marker}
     />
   ) : null

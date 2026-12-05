@@ -96,6 +96,17 @@ export interface FooterValue {
   groups: FooterGroup[];
 }
 
+/** A row of a `<List>`: its key names its elements (`<nodeId>-<key>-<name>`), `from` the code's item it starts from. */
+export interface ListRow {
+  key: string;
+  from: number;
+}
+
+/** The rows of a `<List>` as the owner ordered, added and removed them. */
+export interface ListValue {
+  rows: ListRow[];
+}
+
 /** Every primitive and the shape of the value the owner can edit. Blocks keep a settings record instead. */
 export interface NodeValues {
   text: TextValue;
@@ -103,6 +114,7 @@ export interface NodeValues {
   link: LinkValue;
   navbar: NavbarValue;
   footer: FooterValue;
+  list: ListValue;
 }
 
 export type NodeKind = keyof NodeValues;

@@ -147,6 +147,13 @@ export const SearchIcon = icon(
   </>,
 );
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
+export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7" />);
+/** An arrow and a star: a symbol goes into the text. */
+export const SymbolIcon = icon(
+  <path d="M4 9h7M8 6l3 3-3 3M17 12.5l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4Z" />,
+);
+/** Two sheets: a copy of the row is added after it. */
+export const CopyIcon = icon(<path d="M9 9h10v10H9zM5 15V5h10" />);
 export const PencilIcon = icon(<path d="M4 20h4L19 9l-4-4L4 16ZM14 6l4 4" />);
 export const TrashIcon = icon(
   <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />,

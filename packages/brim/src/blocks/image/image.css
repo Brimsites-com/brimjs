@@ -28,6 +28,12 @@
    * Only in the editor: where an image without a picture yet is, so it can be selected. As wide as the place the
    * picture will take (the whole block), and never taller than a screen's share of it.
    */
+  img[data-brim-empty] {
+    min-width: 2rem;
+    min-height: 2rem;
+    background: repeating-linear-gradient(-45deg, rgb(127 127 127 / 0.14) 0 10px, rgb(127 127 127 / 0.08) 10px 20px);
+  }
+
   .brim-image__empty {
     display: flex;
     align-items: center;

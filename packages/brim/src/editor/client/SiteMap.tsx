@@ -22,6 +22,16 @@ import {
   buildSiteTree,
 } from "./site-tree.ts";
 import { pageTitle } from "./Toolbar.tsx";
+import { itemImage } from "../../content/item-image.ts";
+
+/** A small copy of the page's picture (an item's own, or the preview image set for a page), else the page icon. */
+function PageThumb({ src }: { src: string | undefined }) {
+  return src ? (
+    <img className="breadcrumb-navigation-thumb" src={src} alt="" loading="lazy" decoding="async" />
+  ) : (
+    <PageIcon />
+  );
+}
 
 const indent = (depth: number) => 12 + depth * 20;
 const trimPath = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
@@ -195,9 +205,10 @@ export function SiteMap({
               className="breadcrumb-navigation-item"
               aria-current={entry.path === currentPath ? "page" : undefined}
               style={{ paddingInlineStart: indent(depth) }}
+              title={`${entry.item.title}\n${entry.path}`}
               onClick={() => onNavigate(entry.path)}
             >
-              <PageIcon />
+              <PageThumb src={itemImage(branch.type, entry.item)} />
               <span className="breadcrumb-navigation-item__title">{entry.item.title}</span>
               <code>{entry.path}</code>
               {entry.item.visibility === "private" && <span className="cb-badge cb-badge-status private">private</span>}
@@ -382,9 +393,10 @@ export function SiteMap({
                     aria-current={page.path === currentPath ? "page" : undefined}
                     // Nested pages are indented under their parent.
                     style={{ paddingInlineStart: indent(Math.max(depth, 0)) }}
+                    title={`${pageTitle(page.path, page.title)}\n${page.path}`}
                     onClick={() => onNavigate(page.path)}
                   >
-                    <PageIcon />
+                    <PageThumb src={page.seo.image} />
                     <span className="breadcrumb-navigation-item__title">{pageTitle(page.path, page.title)}</span>
                     <code>{page.path}</code>
                     {page.visibility === "private" && <span className="cb-badge cb-badge-status private">private</span>}

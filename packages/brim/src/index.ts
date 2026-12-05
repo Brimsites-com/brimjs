@@ -6,12 +6,15 @@ export { connect, type Brim } from "./runtime/connect.ts";
 export { Accounts, type Role, type User } from "./auth/accounts.ts";
 export { ROLES, ROLE_PERMISSIONS, can, permissionsOf, type Permission } from "./auth/permissions.ts";
 export { HistoryStore, type HistoryEntry } from "./content/history.ts";
+export type { ListRowProps } from "./content/list-rows.ts";
 export type {
   FooterGroup,
   FooterValue,
   ImageFocus,
   ImageValue,
   LinkValue,
+  ListRow,
+  ListValue,
   NavItem,
   NavLink,
   NavbarValue,

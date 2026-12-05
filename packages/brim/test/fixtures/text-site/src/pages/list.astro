@@ -1,0 +1,17 @@
+---
+import { List, Text } from "@brimsites/brimjs/components";
+---
+
+<html lang="en">
+  <body>
+    <List nodeId="features" as="ul" class="features" items={["Audit", "Roadmap", "Training"]} max={4}>
+      {(feature: string, row: { id: (name: string) => string }) => (
+        <li class="feature">
+          <Text nodeId={row.id("text")} as="span">
+            {feature}
+          </Text>
+        </li>
+      )}
+    </List>
+  </body>
+</html>

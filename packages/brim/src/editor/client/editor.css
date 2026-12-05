@@ -139,6 +139,41 @@ body {
   justify-content: center;
 }
 
+/*
+ * The page, content and visibility controls keep their size and never run into each other: only the page title
+ * and the save status give way (with an ellipsis). When the zone is too narrow for the buttons' words, they keep
+ * only their icons; the zone's own width decides, whatever the window or the side panel leave it.
+ */
+.toolbar-zone-left {
+  container-type: inline-size;
+}
+
+.toolbar-zone-left > * {
+  flex: none;
+}
+
+.toolbar-zone-left > .breadcrumb-page-trigger,
+.toolbar-zone-left > .brim-editor-autosave {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+@container (max-width: 760px) {
+  .toolbar-zone-left .brim-toolbar-label {
+    display: none;
+  }
+
+  .toolbar-zone-left .brim-toolbar-btn--outline:has(svg:first-child) {
+    padding: 0.375rem;
+  }
+}
+
+@container (max-width: 520px) {
+  .toolbar-zone-left > .brim-editor-autosave:not([data-state="error"]) {
+    display: none;
+  }
+}
+
 .toolbar-zone-right {
   justify-content: flex-end;
 }
@@ -398,15 +433,47 @@ body {
   font-weight: 600;
 }
 
+/*
+ * One line per page: a long title and its address end in an ellipsis (both are in the row's tooltip), so the rows
+ * keep one height and their icons stay in line.
+ */
+.breadcrumb-navigation-item > svg {
+  flex: none;
+}
+
+/* Where a page has a picture it stands in for the icon, as small and square, so the rows keep their height. */
+.breadcrumb-navigation-thumb {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-block: -0.25rem;
+  border-radius: 0.25rem;
+  background: var(--accent);
+  object-fit: cover;
+}
+
 .breadcrumb-navigation-item__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .breadcrumb-navigation-item code {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 4rem;
+  overflow: hidden;
   color: var(--muted-foreground);
   font: inherit;
   font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb-navigation-item .cb-badge {
+  flex: none;
 }
 
 .breadcrumb-navigation-row {
@@ -761,6 +828,12 @@ html[data-brim-resizing] .brim-frame-handle .brim-frame-handle__grip {
 .brim-chrome {
   position: absolute;
   inset: 0;
+  /*
+   * What sits below the frame (the + under a long article's body) is cut off, never a second scrollbar; sideways the
+   * bar over a selected element may use the canvas around a narrow page.
+   */
+  overflow-x: visible;
+  overflow-y: clip;
   pointer-events: none;
 }
 
@@ -782,14 +855,19 @@ html[data-brim-resizing] .brim-frame-handle .brim-frame-handle__grip {
   position: absolute;
   z-index: 1000;
   display: flex;
+  /* Its own width, wherever it sits; the editor caps it to the canvas, and it then wraps. */
+  width: max-content;
   align-items: center;
   gap: 8px;
   pointer-events: auto;
 }
 
 .brim-element__toolbar {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  min-width: 0;
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--border);
@@ -969,6 +1047,29 @@ html[data-brim-resizing] .brim-frame-handle .brim-frame-handle__grip {
 
 .brim-color-swatches--brand {
   margin-bottom: 8px;
+}
+
+/* Symbols to put in the text, in a grid of keys. */
+.brim-symbol-popover {
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  gap: 2px;
+}
+
+.brim-symbol {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--foreground);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.brim-symbol:hover,
+.brim-symbol:focus-visible {
+  background: var(--brim-editor-surface);
 }
 
 .brim-color-swatches {
@@ -1850,6 +1951,31 @@ textarea.field-input {
   touch-action: none;
 }
 
+/* The part of the picture the page shows; the rest is dimmed. */
+.focus-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.focus-window {
+  position: absolute;
+  border: 2px solid var(--card);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--brim-shadow),
+    0 0 0 999px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+.focus-note {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
 .focus-frame img {
   display: block;
   width: 100%;
@@ -1899,25 +2025,20 @@ textarea.field-input {
   font-weight: 600;
 }
 
-/* How a wide and a square crop show the picture at its focus. */
-.focus-crops {
-  display: flex;
-  gap: 6px;
-}
-
-.focus-crops img {
-  height: 32px;
+.focus-reset {
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  object-fit: cover;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
 }
 
-.focus-crops img:first-child {
-  aspect-ratio: 16 / 9;
-}
-
-.focus-crops img:last-child {
-  aspect-ratio: 1;
+.focus-reset:hover {
+  background: var(--brim-editor-surface);
 }
 
 .shape-grid {
@@ -2771,7 +2892,16 @@ button.cb-breadcrumb:hover {
 .cb-table-container {
   max-width: var(--cb-max-width);
   margin: 0 auto;
-  padding: 0 24px 24px;
+  /* Clear of the filter bar above, the table framed like a card. */
+  padding: 20px 24px 24px;
+}
+
+.cb-table {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .cb-table {
@@ -3109,6 +3239,26 @@ button.cb-badge {
   text-transform: uppercase;
 }
 
+/* Who sees the page and its address, in one line under its type. */
+.cb-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.cb-card-meta code {
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  opacity: 0.8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cb-card-actions {
   position: absolute;
   top: 8px;
@@ -3196,10 +3346,39 @@ button.cb-badge {
   --brim-widget-label-color: var(--foreground);
   --muted-foreground: color-mix(in srgb, var(--foreground) 75%, transparent);
 
+  /* Bigger than the side panel's widgets: the form is read and filled in on a page of its own. */
+  --brim-widget-margin-bottom: 1.5rem;
+  --brim-widget-label-margin-bottom: 6px;
+  --brim-widget-label-font-size: 0.9375rem;
+  --brim-widget-label-font-weight: 600;
+  --brim-widget-select-padding: 0.75rem 2.25rem 0.75rem 0.875rem;
+  --brim-widget-select-font-size: 1rem;
+
   max-width: 760px;
   margin: 0 auto;
   padding-top: 24px;
   color: var(--foreground);
+  font-size: 1rem;
+}
+
+.cb-item-form .field-input {
+  min-height: 2.75rem;
+  padding: 0.75rem 0.875rem;
+  font-size: 1rem;
+}
+
+.cb-item-form textarea.field-input {
+  min-height: 7rem;
+  line-height: 1.5;
+}
+
+.cb-item-form .field-description {
+  font-size: 0.8125rem;
+}
+
+.cb-item-form__header h2,
+.cb-item-form__heading h2 {
+  font-size: 1.625rem;
 }
 
 /* The form's buttons in orange: the main action filled, the others outlined. */
@@ -3224,6 +3403,11 @@ button.cb-badge {
 }
 
 .cb-item-form__header {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  padding-block: 12px;
+  background: var(--background);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3242,10 +3426,75 @@ button.cb-badge {
   font-size: 0.875rem;
 }
 
+/* Who sees it, saving and publishing, deleting and closing: all at the top, beside the title. */
 .cb-item-form__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Every control of the bar one height and one shape, so they read as a set. */
+.cb-item-form__actions .toolbar-status-pill,
+.cb-item-form__actions .cb-new-btn,
+.cb-item-form__actions .cb-toolbar-btn {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.cb-item-form__actions .cb-new-btn {
+  padding-inline: 18px;
+}
+
+/* Published or private, each on one line: its dot, its name, what it means, a check on the current one. */
+.cb-visibility-option {
+  display: flex !important;
   align-items: center;
   gap: 8px;
+  min-width: 15rem;
+  white-space: nowrap;
+}
+
+.cb-visibility-option code {
+  margin-inline-start: auto;
+}
+
+.cb-visibility-option svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cb-item-form__actions .cb-item-form__saved {
+  font-size: 0.875rem;
+  min-height: 0;
+  padding-inline: 4px;
+}
+
+.cb-item-form__actions .cb-item-form__delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: transparent;
+}
+
+.cb-item-form__actions .cb-item-form__delete:hover {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+}
+
+.cb-item-form__actions .cb-item-form__delete svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* The item form in two columns: what the item says on the left, its status and how it is filed on the right. */
@@ -3318,6 +3567,23 @@ button.cb-badge {
 .cb-item-form__buttons > button {
   justify-content: center;
   width: 100%;
+}
+
+/* Nothing left to save: a quiet line where the save button stands when there is. */
+.cb-item-form__saved {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 2.25rem;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.cb-item-form__saved svg {
+  width: 14px;
+  height: 14px;
 }
 
 .cb-item-form__card .cb-item-form__error {
@@ -3822,32 +4088,9 @@ button.cb-badge {
   background: rgb(0 0 0 / 0.45);
 }
 
-/*
- * Laptop-width windows: the preview sizes stop holding the middle of the bar, so the page, content and visibility
- * controls get the room instead of running into each other; buttons with an icon keep only the icon.
- */
+/* Laptop-width windows: the page title gives way sooner. The bar stays centred; its left zone drops its labels by
+   its own width (see .toolbar-zone-left). */
 @media (max-width: 1280px) {
-  .brim-editor-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .toolbar-zone-left > * {
-    flex: none;
-  }
-
-  .toolbar-zone-left > .breadcrumb-page-trigger,
-  .toolbar-zone-left > .brim-editor-autosave {
-    flex: 0 1 auto;
-  }
-
-  .toolbar-zone-left .brim-toolbar-label {
-    display: none;
-  }
-
-  .toolbar-zone-left .brim-toolbar-btn--outline:has(svg:first-child) {
-    padding: 0.375rem;
-  }
-
   .breadcrumb-page-title {
     max-width: 14rem;
   }
@@ -3975,33 +4218,6 @@ button.cb-badge {
 
   .breadcrumb-navigation-header {
     padding: 0.75rem 0.75rem 0.625rem 1rem;
-  }
-
-  /* The bar over a selected element wraps instead of running off the screen. */
-  .brim-element__toolbar-cluster {
-    max-width: calc(100% - 16px);
-  }
-
-  .brim-element__toolbar {
-    flex-wrap: wrap;
-  }
-
-  /* Its menus (style, colours, link) open under the whole bar, so none runs off the screen. */
-  .brim-element__toolbar {
-    position: relative;
-  }
-
-  .brim-toolbar-anchor {
-    position: static;
-  }
-
-  .brim-toolbar-popover {
-    left: 0;
-    max-width: 100%;
-  }
-
-  .toolbar-link-popover {
-    width: min(340px, calc(100vw - 24px));
   }
 
   /* Content browser: the search gets its own row, the toolbar wraps, the table keeps name, status and actions. */
@@ -5030,35 +5246,55 @@ button.cb-badge {
   margin-top: 4px;
 }
 
-/* Up and down next to the drag handle of an ordered type's rows. */
+/* An item's or page's picture in its row, the size of the type icon it stands in for. */
+.cb-row-thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--accent);
+  object-fit: cover;
+}
+
+/* Up and down next to the drag handle of an ordered type's rows: one small stepper, up over down. */
 .cb-move {
   display: inline-flex;
   flex: none;
-  gap: 2px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
 }
 
 .cb-move-btn {
-  display: inline-grid;
+  display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 14px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--background);
+  border: 0;
+  background: none;
   color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1;
   cursor: pointer;
+}
+
+.cb-move-btn + .cb-move-btn {
+  border-top: 1px solid var(--border);
+}
+
+.cb-move-btn svg {
+  width: 12px;
+  height: 12px;
 }
 
 .cb-move-btn:hover:not(:disabled),
 .cb-move-btn:focus-visible {
-  border-color: var(--foreground);
+  background: var(--accent);
   color: var(--foreground);
 }
 
 .cb-move-btn:disabled {
-  opacity: 0.35;
+  color: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
   cursor: default;
 }

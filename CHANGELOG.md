@@ -4,6 +4,57 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.7.0
+
+### Added
+
+- **`<List>`**: a list whose rows the owner adds, removes and reorders inside the site's design: a plan's features,
+  the steps of a process, figures. The code writes one row as a function of its item and `row`, and the row's
+  elements take their node ids from `row.id(…)`. In the editor the toolbar of any element of a row moves it, adds a
+  row after it or removes it, within `min` and `max`; the list itself adds a row at the end. The starter's components
+  page shows one, and its notes for AI agents use it for lists inside sections.
+- **`docs/reference.md` in the package**, written from the code when it is packed: every component's props, the
+  functions that read content and their types, the icon names and the CSS classes of Brim's blocks.
+- **`html.brim-editor`** on a page shown inside the editor, for the site's own CSS.
+- **`brim check`** fails on a field name Brim refuses (`mapUrl`, `apply-link`) in the site settings or a content
+  type, with the name to use, before the page fails when opened.
+- **The page list and the Content browser** show each page's and item's picture, small; page cards say who sees them
+  and their address.
+- **Symbols in texts**: the text toolbar inserts arrows, ticks, stars, quotes, dashes, currency and other signs, as
+  characters of the text.
+- **The focus picker lights the part of the picture the page shows**, and says which moves change it (or that the
+  page shows the whole picture).
+- **The eye asks first** when there are unsaved changes: save and view, view without saving, or stay.
+
+### Changed
+
+- **The item form**: bigger fields; who sees the item is a menu (Published, Private) at the top, beside saving and a
+  trash button; with nothing changed it says "All changes saved" instead of a button; the type's one picture sits
+  on the right, the address under it. Back goes one step back (from an item to its list, from a folder to all
+  content, then to the page), and the house returns to the page.
+- **The eye in the editor's bar** opens the page in the same tab, where its "Edit this page" button comes back.
+- **The editor's bar** keeps its controls apart at any width: the buttons drop their words before running into
+  each other.
+- **The reorder arrows** of an ordered type's items are one small stepper.
+- **The toolbar of a row of a `<List>`** shows the row's actions first, before the text tools.
+- **The focus picker** no longer shows two small crops; "Center" is now "Back to the middle".
+- **The New menu** lists the content types without notes.
+
+### Fixed
+
+- **Changing an element from the side panel** no longer scrolls the page to the element's top, also on sites that
+  scroll smoothly.
+- **A second scrollbar** no longer appears while scrolling a page with a blocks field (an article) in the editor.
+- **An empty `<Image bare>`** shows a placeholder on localhost, not the browser's broken-picture icon.
+- **`stagger`** no longer delays the site's own hover transitions on the children once they have appeared.
+- **`brim seed`** says to convert an SVG picture to WebP, instead of failing on the upload.
+- **The page list** keeps long titles and addresses to one line each.
+- **A long word** in a text (typed by the owner, or an address) goes onto a new line instead of widening the page:
+  Brim's text CSS now wraps it, in the `brim` layer, so a phone no longer scrolls sideways.
+- **The toolbar over a selected element** uses the editor's space around a phone-sized preview instead of being cut
+  off at its edge, and wraps onto more rows only when the whole canvas is too narrow.
+- **The editor's bar** stays centred on laptop-width windows.
+
 ## 1.6.0
 
 ### Added

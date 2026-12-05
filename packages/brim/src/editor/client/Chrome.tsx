@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, ChevronUpIcon, LinkIcon, PlusIcon, TrashIcon } from "./icons.tsx";
+import { ArrowDownIcon, ArrowUpIcon, ChevronUpIcon, CopyIcon, LinkIcon, PlusIcon, TrashIcon } from "./icons.tsx";
 import { nodeKinds } from "./kinds.ts";
 import { Menu } from "./Menu.tsx";
 import { type TextKind, TextTools } from "./TextTools.tsx";
@@ -54,6 +54,20 @@ export interface StackActions {
 }
 
 /**
+ * What can be done on a row of a `<List>`, from any element of it, or on the list itself (`onAdd` only). Each is
+ * absent where the list's room or limits do not allow it.
+ */
+export interface RowActions {
+  /** Adds a row at the end of the list. */
+  onAdd?: (() => void) | undefined;
+  /** Adds a copy of the row after it, starting from the same words of the code. */
+  onDuplicate?: (() => void) | undefined;
+  onMoveUp?: (() => void) | undefined;
+  onMoveDown?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+}
+
+/**
  * Marks the element's outline on the page itself (`data-brim-outline`, styled by the editor's page style), so it
  * moves with the page as it scrolls, with no delay, also on a sticky or fixed element. Drawn over the frame from
  * outside, it could only follow each scroll event a frame later.
@@ -77,6 +91,7 @@ export function Chrome({
   locked,
   binding,
   stack,
+  row,
   inserters,
   onTextElement,
   onSelectParent,
@@ -93,6 +108,8 @@ export function Chrome({
   binding?: Binding | undefined;
   /** Set when the selected element is a stack of blocks or one of its blocks: its moves and delete. */
   stack: StackActions | undefined;
+  /** Set when the selected element is a list, or is in one of its rows: the row's moves, copy and removal. */
+  row?: RowActions | undefined;
   /** Where a + adds a block: under each stack of blocks, or under its selected block. */
   inserters: { anchor: HTMLElement; actions: StackActions }[];
   onTextElement: (tag: string) => void;
@@ -141,6 +158,65 @@ export function Chrome({
                     {locked.action}
                   </button>
                 )}
+              </>
+            )}
+            {/* The row's actions come first: the text tools are many, and a narrow page would push these out of sight. */}
+            {!locked && row && (
+              <>
+                {row.onMoveUp && (
+                  <button
+                    type="button"
+                    className="brim-element__toolbar-btn"
+                    title="Move row up"
+                    aria-label="Move row up"
+                    onClick={row.onMoveUp}
+                  >
+                    <ArrowUpIcon />
+                  </button>
+                )}
+                {row.onMoveDown && (
+                  <button
+                    type="button"
+                    className="brim-element__toolbar-btn"
+                    title="Move row down"
+                    aria-label="Move row down"
+                    onClick={row.onMoveDown}
+                  >
+                    <ArrowDownIcon />
+                  </button>
+                )}
+                {row.onDuplicate && (
+                  <button
+                    type="button"
+                    className="brim-element__toolbar-btn"
+                    title="Add a row after this one"
+                    aria-label="Add a row after this one"
+                    onClick={row.onDuplicate}
+                  >
+                    <CopyIcon />
+                  </button>
+                )}
+                {row.onAdd && (
+                  <button
+                    type="button"
+                    className="brim-element__toolbar-btn brim-element__toolbar-btn--label"
+                    onClick={row.onAdd}
+                  >
+                    <PlusIcon /> Add row
+                  </button>
+                )}
+                {row.onDelete && (
+                  <button
+                    type="button"
+                    className="brim-element__toolbar-btn"
+                    title="Remove row"
+                    aria-label="Remove row"
+                    onClick={row.onDelete}
+                  >
+                    <TrashIcon />
+                  </button>
+                )}
+                {editing && formatting && <span className="brim-element__toolbar-divider" aria-hidden="true" />}
               </>
             )}
             {editing && formatting && (
@@ -243,12 +319,15 @@ function Inserter({ anchor, actions }: { anchor: HTMLElement; actions: StackActi
 }
 
 /**
- * Sits just above the element, kept inside the frame: at its top edge when the element is scrolled up out of
- * sight, at its bottom edge when it is below. Past the frame it would make the canvas scroll.
+ * Sits just above the element, kept inside the frame from top to bottom: at its top edge when the element is scrolled
+ * up out of sight, at its bottom edge when it is below. Sideways it may leave the page for the editor's grey space
+ * around it (a phone-sized preview), and only wraps onto more rows when the whole canvas is too narrow for it.
  */
 function ElementToolbar({ rect, label, children }: { rect: Rect; label: string; children: React.ReactNode }) {
   const toolbar = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(rect.left);
+  /** The widest the bar may be: the canvas, less a margin on each side. */
+  const [widest, setWidest] = useState<number>();
   /** On a narrow screen the bar wraps onto more rows: it then sits higher, so it does not cover the element. */
   const [height, setHeight] = useState(TOOLBAR_GAP);
   /** The lowest the bar can sit and still be inside the frame. */
@@ -258,7 +337,13 @@ function ElementToolbar({ rect, label, children }: { rect: Rect; label: string; 
     const bar = toolbar.current;
     const area = bar?.parentElement;
     if (!bar || !area) return;
-    setLeft(Math.max(EDGE, Math.min(rect.left, area.clientWidth - bar.offsetWidth - EDGE)));
+    const page = area.getBoundingClientRect();
+    const canvas = area.closest<HTMLElement>(".brim-editor-canvas");
+    // The room sideways, from the page's left edge: the canvas's visible width, or the page itself.
+    const from = (canvas ? canvas.getBoundingClientRect().left - page.left : 0) + EDGE;
+    const to = from - EDGE + (canvas ? canvas.clientWidth : area.clientWidth) - EDGE;
+    setWidest(Math.max(0, to - from));
+    setLeft(Math.max(from, Math.min(rect.left, to - bar.offsetWidth)));
     setHeight(Math.max(TOOLBAR_GAP, bar.offsetHeight + 6));
     setLowest(area.clientHeight - bar.offsetHeight - EDGE);
   });
@@ -267,7 +352,7 @@ function ElementToolbar({ rect, label, children }: { rect: Rect; label: string; 
     <div
       ref={toolbar}
       className="brim-element__toolbar-cluster"
-      style={{ top: Math.max(EDGE, Math.min(rect.top - height, lowest)), left }}
+      style={{ top: Math.max(EDGE, Math.min(rect.top - height, lowest)), left, maxWidth: widest }}
     >
       <div
         className="brim-element__toolbar brim-element__toolbar--visible"

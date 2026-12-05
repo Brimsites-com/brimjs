@@ -38,6 +38,7 @@ export interface Finding {
     | "text-only-body"
     | "undeclared-query"
     | "field-kind"
+    | "field-name"
     | "one-page-template"
     | "english-defaults";
   nodeId?: string;
@@ -149,6 +150,7 @@ export function checkSite(siteFolder: string, options: CheckOptions = {}): Check
   findImagesWithoutSizes(root, sourceFolder, add);
   findMissingSharp(root, add);
   findOrderFields(root, sourceFolder, add);
+  findFieldNames(root, sourceFolder, add);
   findTextOnlyBodies(root, sourceFolder, add);
   findUndeclaredQueryReads(root, sourceFolder, add);
   findFieldsOfTheWrongKind(root, sourceFolder, sources, add);
@@ -706,6 +708,44 @@ function findEnglishDefaults(root: string, sources: Map<string, Source>, add: (f
         message:
           `<${element.name}> leaves ${missing.join(", ")} to Brim's English defaults, and the site is in ` +
           `"${language}": write them in the site's language (an empty string hides a title or description)`,
+      });
+    }
+  }
+}
+
+/** A field declared with `type`, whose name Brim refuses: it must be lowercase letters, digits and underscores. */
+const FIELD_NAME =
+  /\{[^{}]*?\bname\s*:\s*["'`]([^"'`]*)["'`][^{}]*?\btype\s*:|\{[^{}]*?\btype\s*:[^{}]*?\bname\s*:\s*["'`]([^"'`]*)["'`]/g;
+const FIELD_KEY = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * A field of a content type or of the site settings named `mapUrl` or `map-url`: Brim refuses it when the site
+ * starts, so the page fails only once it is opened. Read from src/site-settings and src/content-types.
+ */
+function findFieldNames(root: string, sourceFolder: string, add: (finding: Finding) => void): void {
+  const folder = join(sourceFolder, "content-types");
+  const files = [
+    ...(existsSync(folder) ? listSources(folder, CODE_EXTENSIONS) : []),
+    ...["site-settings.ts", "site-settings.js"]
+      .map((name) => join(sourceFolder, name))
+      .filter((path) => existsSync(path)),
+  ];
+  for (const path of files) {
+    const text = readFileSync(path, "utf8");
+    for (const match of text.matchAll(FIELD_NAME)) {
+      const name = match[1] ?? match[2] ?? "";
+      if (FIELD_KEY.test(name)) continue;
+      const suggestion = name
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, "_")
+        .replace(/^[^a-z]+/, "");
+      add({
+        file: relative(root, path).split(sep).join("/"),
+        line: text.slice(0, match.index).split("\n").length,
+        severity: "error",
+        rule: "field-name",
+        message: `the field name "${name}" is refused: names are lowercase letters, digits and underscores ("${suggestion}")`,
       });
     }
   }

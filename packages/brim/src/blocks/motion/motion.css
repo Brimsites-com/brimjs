@@ -6,10 +6,10 @@
 @layer brim {
   @media (prefers-reduced-motion: no-preference) {
     html.brim-motion
-      :is([data-brim-motion]:not([data-stagger]), [data-brim-motion][data-stagger] > *):not(
-        [data-brim-motion="parallax"],
-        [data-brim-motion="count"]
-      ) {
+      :is(
+        [data-brim-motion]:not([data-stagger], [data-brim-motion-done]),
+        [data-brim-motion][data-stagger]:not([data-brim-motion-done]) > *
+      ):not([data-brim-motion="parallax"], [data-brim-motion="count"]) {
       transition:
         opacity var(--brim-motion-duration, 700ms) var(--brim-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
         transform var(--brim-motion-duration, 700ms) var(--brim-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),

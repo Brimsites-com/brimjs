@@ -229,6 +229,14 @@ const primitiveKinds: Record<string, NodeKind> = {
     },
   },
 
+  list: {
+    title: "List",
+    schema: () => ({ type: "group", fields: {} }),
+    read: storedValue,
+    // Rows are added, moved and removed from the element toolbar; their words are typed in place.
+    toValue: (form) => form,
+  },
+
   navbar: {
     title: "Navigation",
     schema: (element) => ({ type: "group", fields: { ...brandFields, items: navItems(0, sourcesOf(element)) } }),

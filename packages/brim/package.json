@@ -1,6 +1,6 @@
 {
   "name": "@brimsites/brimjs",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Makes Astro sites editable: primitives with stable node ids, content in SQLite, static output.",
   "keywords": [
     "withastro",

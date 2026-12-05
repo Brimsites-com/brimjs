@@ -20,7 +20,9 @@ import {
   api,
   loadSiteInfo,
 } from "./api.ts";
-import { type Binding, Chrome, type Lock, nodeLabel, type StackActions } from "./Chrome.tsx";
+import { type Binding, Chrome, type Lock, nodeLabel, type RowActions, type StackActions } from "./Chrome.tsx";
+import { newRowKey } from "../../content/list-rows.ts";
+import type { ListRow } from "../../content/types.ts";
 import { EditorProvider } from "./context.ts";
 import { Inspector } from "./Inspector.tsx";
 import { ListingPanel } from "./ListingPanel.tsx";
@@ -29,7 +31,7 @@ import { ItemField } from "./ItemForm.tsx";
 import { type FormValue, addSiteBlocks, nodeKinds, siteBlockTypes } from "./kinds.ts";
 import { ContentBrowser } from "./ContentBrowser.tsx";
 import { QuickCreate } from "./QuickCreate.tsx";
-import { type MediaFolder, MediaFolderContext } from "./widgets.tsx";
+import { CropContext, type MediaFolder, MediaFolderContext } from "./widgets.tsx";
 import { SiteMap } from "./SiteMap.tsx";
 import { type OwnSeo, PageSettings } from "./PageSettings.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -46,7 +48,14 @@ import {
   readText,
   readTransfer,
 } from "./rich-text.ts";
-import { type DraftControls, type LanguageChoice, type SaveStatus, Toolbar, type Viewport } from "./Toolbar.tsx";
+import {
+  type DraftControls,
+  type LanguageChoice,
+  type SaveStatus,
+  Toolbar,
+  type Viewport,
+  leavingChosen,
+} from "./Toolbar.tsx";
 import { normalizePagePath } from "../../content/ids.ts";
 import { itemPagePath, readItemPath } from "../../server/locales.ts";
 import { itemLocale, localeOfPath, pathInLocale, translationsOf, useSiteLocales } from "./languages.ts";
@@ -519,8 +528,8 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
   }
 
   /** Save: everything drafted becomes what visitors see. */
-  async function saveDrafts(): Promise<void> {
-    if (savingNow.current) return;
+  async function saveDrafts(): Promise<boolean> {
+    if (savingNow.current) return false;
     savingNow.current = true;
     setSavingDrafts(true);
     try {
@@ -529,7 +538,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
       const focused = document.activeElement;
       if (focused instanceof HTMLElement && focused.tagName !== "IFRAME") focused.blur();
       // Typed text that could not be saved stays open with the reason in the toolbar, and nothing is saved.
-      if (!(await finishTextEdit())) return;
+      if (!(await finishTextEdit())) return false;
       // Every change made so far reaches the drafts before they are saved.
       await settle();
       setStatus({ state: "saving" });
@@ -548,8 +557,10 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
           : { state: "saved" },
       );
       void refreshPages();
+      return !failure;
     } catch (failure) {
       setStatus({ state: "error", message: failure instanceof Error ? failure.message : "Could not save." });
+      return false;
     } finally {
       savingNow.current = false;
       setSavingDrafts(false);
@@ -622,7 +633,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
 
   /** Whether the side panel has settings of the element's own to show; the text of an item is only typed. */
   function hasSettings(element: HTMLElement): boolean {
-    if (lockOf(element) || isStack(element)) return false;
+    if (lockOf(element) || isStack(element) || element.dataset.brimKind === "list") return false;
     if (isPickedField(element)) return itemPage !== null;
     if (!nodeKinds[element.dataset.brimKind ?? ""]) return false;
     return !(isField(element) && !templateMode && isEditedInPlace(element));
@@ -683,7 +694,9 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
       incoming.current = null;
       const previous = frame.current;
       frame.current = slots.current[slot] ?? null;
-      frame.current?.contentWindow?.scrollTo(pending.x, pending.y);
+      // At once, even on a site whose CSS scrolls smoothly: the page must be where the owner was before anything
+      // on it is measured, or the element kept selected would seem out of sight and be scrolled to.
+      frame.current?.contentWindow?.scrollTo({ left: pending.x, top: pending.y, behavior: "instant" });
       setShown(slot);
       attachToPage();
       // Emptied, ready to draw the page the next time.
@@ -988,6 +1001,52 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
     };
   }
 
+  /**
+   * The moves, copy and removal of the row of a `<List>` the element is in, or adding a row when it is the list
+   * itself. The rows are read from the list as drawn; each change saves the whole list and draws the page again.
+   */
+  function rowOf(element: HTMLElement): RowActions | undefined {
+    const isList = element.dataset.brimKind === "list";
+    const rowElement = isList ? null : element.closest<HTMLElement>("[data-brim-row]");
+    const list = isList ? element : rowElement?.parentElement?.closest<HTMLElement>(NODE_SELECTOR);
+    if (!list || list.dataset.brimKind !== "list" || lockOf(list)) return undefined;
+    let rows: ListRow[];
+    try {
+      rows = (JSON.parse(list.dataset.brimValue ?? "{}") as { rows?: ListRow[] }).rows ?? [];
+    } catch {
+      return undefined;
+    }
+    const min = Number(list.dataset.brimListMin ?? 1);
+    const max = Number(list.dataset.brimListMax ?? 100);
+    const keep = element.dataset.brimNode;
+    const save = (next: ListRow[]) => () =>
+      void run(api.saveNode(refOf(list), "list", { rows: next })).then((saved) => saved && redraw(keep));
+    const taken = rows.map((row) => row.key);
+    if (isList) {
+      const last = rows.at(-1);
+      return rows.length < max
+        ? { onAdd: save([...rows, { key: newRowKey(taken), from: last?.from ?? 0 }]) }
+        : undefined;
+    }
+    const index = rows.findIndex((row) => row.key === rowElement?.dataset.brimRow);
+    if (index === -1) return undefined;
+    const current = rows[index]!;
+    const swap = (by: -1 | 1) => {
+      const next = [...rows];
+      [next[index], next[index + by]] = [next[index + by]!, current];
+      return save(next);
+    };
+    return {
+      onMoveUp: index > 0 ? swap(-1) : undefined,
+      onMoveDown: index < rows.length - 1 ? swap(1) : undefined,
+      onDuplicate:
+        rows.length < max
+          ? save([...rows.slice(0, index + 1), { key: newRowKey(taken), from: current.from }, ...rows.slice(index + 1)])
+          : undefined,
+      onDelete: rows.length > min ? save(rows.filter((_, i) => i !== index)) : undefined,
+    };
+  }
+
   /** The template is edited on the page of one of the type's items, shown as a sample. */
   function editTemplate(samplePath: string): void {
     setTemplateMode(true);
@@ -1284,9 +1343,10 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
     const pending = reselect.current;
     reselect.current = null;
     const again = pending ? page.querySelector<HTMLElement>(`[data-brim-node="${pending}"]`) : null;
-    // A block just added below the fold is brought into view, so the owner sees what was made.
+    // A block just added below the fold is brought into view, so the owner sees what was made. One still partly in
+    // sight stays where it is: a tall section changed from the side panel must not jump to its top on each change.
     const box = again?.getBoundingClientRect();
-    if (again && box && (box.top < 0 || box.bottom > view.innerHeight)) again.scrollIntoView({ block: "center" });
+    if (again && box && (box.bottom <= 0 || box.top >= view.innerHeight)) again.scrollIntoView({ block: "center" });
     setSelected(again);
     if (reread.current) {
       reread.current = false;
@@ -1337,7 +1397,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
   // being typed, or a save still on its way, would be lost.
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
-      if (handlers.current.unsaved()) event.preventDefault();
+      if (handlers.current.unsaved() && !leavingChosen()) event.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -1576,7 +1636,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
     count: draftCount,
     typing: typed,
     saving: savingDrafts,
-    onSave: () => void saveDrafts(),
+    onSave: saveDrafts,
     onDiscard: () => void discardDrafts(),
     onUndo: undoSteps.current.length > 0 ? () => void replay(true) : undefined,
     onRedo: redoSteps.current.length > 0 ? () => void replay(false) : undefined,
@@ -1726,6 +1786,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
                 locked={selected ? lockOf(selected) : undefined}
                 binding={selected ? bindingOf(selected) : undefined}
                 stack={selected ? stackOf(selected) : undefined}
+                row={selected ? rowOf(selected) : undefined}
                 inserters={stacks.flatMap((stack) => {
                   // A selected block of the stack gets the +, to add after it; otherwise the stack's end does.
                   const anchor = selected && isEntry(selected) && stack.contains(selected) ? selected : stack;
@@ -1753,7 +1814,7 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
           </div>
           <div className="brim-editor-panel" data-asked={panelAsked ? "" : undefined}>
             <SidebarHandle workspace={workspaceElement} width={sidebarWidth} onWidth={setSidebarWidth} />
-            {sidebar}
+            <CropContext.Provider value={selected ? cropOf(selected) : undefined}>{sidebar}</CropContext.Provider>
           </div>
         </div>
       </div>
@@ -1763,6 +1824,20 @@ export function Editor({ user, onSignedOut }: { user: User; onSignedOut: () => v
       )}
     </EditorProvider>
   );
+}
+
+/**
+ * The shape of the box a selected picture fills on the page, where the page crops it (object-fit: cover), for the
+ * focus pickers. Only for one picture: a gallery's are not all cut alike.
+ */
+function cropOf(element: HTMLElement): number | undefined {
+  if (element.dataset.brimKind !== "image" && !element.matches("img")) return undefined;
+  const pictures = element.matches("img") ? [element] : [...element.querySelectorAll("img")];
+  const picture = pictures.length === 1 ? pictures[0] : undefined;
+  if (!picture || picture.clientWidth === 0 || picture.clientHeight === 0) return undefined;
+  const view = picture.ownerDocument.defaultView;
+  if (view?.getComputedStyle(picture).objectFit !== "cover") return undefined;
+  return picture.clientWidth / picture.clientHeight;
 }
 
 /**

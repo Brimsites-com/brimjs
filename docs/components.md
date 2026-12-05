@@ -48,6 +48,7 @@ All of them come from `@brimsites/brimjs/components`.
 | `Analytics` | Nothing: visitor statistics, once the visitor accepts ([Visitor statistics](./seo-and-pages.md#visitor-statistics)) |
 | `Shared` | Makes everything inside it site-wide |
 | `Blocks` | An item's free-form `blocks` field |
+| `List` | How many rows a list has and in what order; each row's own words, pictures and links ([Lists the owner lengthens](#lists-the-owner-lengthens)) |
 
 The richer components (buttons, galleries, forms, videos, listings) are on [Blocks](./blocks.md).
 
@@ -123,6 +124,34 @@ On an item's page, `Text`, `RichText`, `Image`, `Field`, `Gallery`, `Carousel` a
 ```
 
 See [Content types](./content-types.md) for templates and item pages.
+
+## Lists the owner lengthens
+
+The features of a pricing card, the steps of a process, the figures of a band: a list whose rows the owner may add, remove or reorder, while every row keeps the design. `List` draws its rows from `items`, the code writes one row as a function, and every Brim element in the row takes its node id from `row.id(…)`:
+
+```astro
+---
+import { List, Text } from "@brimsites/brimjs/components";
+import type { ListRowProps } from "@brimsites/brimjs";
+---
+
+<List nodeId="pilot-features" as="ul" class="plan__features" items={["Process audit", "90-day roadmap"]} max={8}>
+  {(feature: string, row: ListRowProps) => (
+    <li>
+      <svg aria-hidden="true">…</svg>
+      <Text nodeId={row.id("text")} as="span">{feature}</Text>
+    </li>
+  )}
+</List>
+```
+
+In the editor the toolbar of any element of a row moves the row up or down, adds a row after it, or removes it; selecting the list itself adds a row at the end. A new row starts from the code's item of the row it was added after, and the owner retypes it. `min` (1 by default) and `max` (100 at most) bound it. An item in `items` can be anything the row function reads (`{ title, icon, href }`), and a row can hold any Brim element: a `Text`, an `Image`, a `Link`, a `Button`.
+
+Once the owner changes a list, their rows are used: an item added to `items` later shows only on a list never changed. Items whose words are written once in the editor and shown in many places (team members, testimonials) are a content type with a `Listing`, not a `List`.
+
+## The page inside the editor
+
+Brim marks the `<html>` of every page: `brim-motion` where movement may play (not in the editor, not for visitors who asked for less motion) and `brim-editor` inside the editor. The site's own CSS can hang on them, e.g. to show a carousel's slides one under the other while the owner edits them: `:root.brim-editor .slides { display: grid; }`. In scripts, `inEditor()` from `@brimsites/brimjs/client` says the same.
 
 ## Links
 
