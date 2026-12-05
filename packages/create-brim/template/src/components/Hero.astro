@@ -1,9 +1,10 @@
 ---
-import { Button, Image, Text } from "@brimsites/brimjs/components";
+import { Button, Image, Motion, Text } from "@brimsites/brimjs/components";
 
 /**
  * A section built from primitives. `id` prefixes every node id inside, so the same section
- * can appear on several pages and each copy keeps its own edits.
+ * can appear on several pages and each copy keeps its own edits. `Motion` brings its texts in one after the other
+ * and the picture after them; in the editor everything stands still.
  */
 interface Props {
   id: string;
@@ -19,7 +20,7 @@ const { id, eyebrow, title, lead, cta, image } = Astro.props;
 
 <section class="section hero">
   <div class="container hero__grid">
-    <div class="stack">
+    <Motion class="stack" preset="rise" stagger={90}>
       <Text nodeId={`${id}-eyebrow`} class="eyebrow">
         {eyebrow}
       </Text>
@@ -38,8 +39,17 @@ const { id, eyebrow, title, lead, cta, image } = Astro.props;
         showIcon
         icon="arrow-right"
       />
-    </div>
-    <Image nodeId={`${id}-image`} src={image.src} alt={image.alt} width="640" height="480" />
+    </Motion>
+    <Motion preset="zoom" delay={250}>
+      <Image
+        nodeId={`${id}-image`}
+        src={image.src}
+        alt={image.alt}
+        width="640"
+        height="480"
+        sizes="(min-width: 48rem) 50vw, 100vw"
+      />
+    </Motion>
   </div>
 </section>
 

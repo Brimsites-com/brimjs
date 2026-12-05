@@ -550,3 +550,150 @@ describe("brim check: a body the owner can only write text in", () => {
     expect(quiet.findings.filter((finding) => finding.rule === "text-only-body")).toEqual([]);
   });
 });
+
+describe("brim check: <Field> on a field it cannot show", () => {
+  const project = [
+    'import { defineContentType } from "@brimsites/brimjs";',
+    "export const project = defineContentType({",
+    '  key: "project",',
+    "  fields: [",
+    '    { name: "client", label: "Client", type: "text" },',
+    '    { name: "year", label: "Year", type: "number" },',
+    "    {",
+    '      name: "kind",',
+    '      type: "select",',
+    '      choices: ["Brand", "Web"],',
+    "    },",
+    "  ],",
+    "});",
+  ].join("\n");
+  const page = (body: string) =>
+    ["---", 'import { Field, Text } from "@brimsites/brimjs/components";', "---", body].join("\n");
+
+  it("reports a text field shown with <Field>, and says what to use", () => {
+    const report = check({
+      "src/content-types/project.ts": project,
+      "src/content-types/ProjectPage.astro": page('<Field nodeId="project-client" item={project} field="client" />'),
+    });
+    const found = report.findings.filter((finding) => finding.rule === "field-kind");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ severity: "error", line: 4, nodeId: "project-client" });
+    expect(found[0]?.message).toMatch(/"client" is text.*Use <Text>/);
+    expect(report.errors).toBe(1);
+  });
+
+  it("knows Brim's standard fields", () => {
+    const report = check({
+      "src/content-types/project.ts": project,
+      "src/content-types/ProjectPage.astro": page(
+        '<Field nodeId="project-summary" item={project} field="description" />',
+      ),
+    });
+    expect(report.findings.map((finding) => finding.rule)).toContain("field-kind");
+  });
+
+  it("says nothing for numbers, choices, fields it does not know, or another Field component", () => {
+    const report = check({
+      "src/content-types/project.ts": project,
+      "src/content-types/ProjectPage.astro": page(
+        [
+          '<Field nodeId="project-year" item={project} field="year" />',
+          '<Field nodeId="project-kind" item={project} field="kind" />',
+          '<Field nodeId="project-other" item={project} field="unknown" />',
+        ].join("\n"),
+      ),
+      "src/pages/form.astro": [
+        "---",
+        'import Field from "../components/Field.astro";',
+        "---",
+        '<Field field="client" />',
+      ].join("\n"),
+    });
+    expect(report.findings.filter((finding) => finding.rule === "field-kind")).toEqual([]);
+  });
+});
+
+describe("brim check: one page template for a site with sections of its own", () => {
+  const templates = (count: number) =>
+    [
+      'import { definePageTemplate } from "@brimsites/brimjs";',
+      ...Array.from(
+        { length: count },
+        (_, index) => `export const t${index} = definePageTemplate({ key: "t${index}" });`,
+      ),
+    ].join("\n");
+  const sections = Object.fromEntries(
+    ["Hero", "Services", "Process", "Testimonials", "SiteHeader", "SiteFooter"].map((name) => [
+      `src/components/${name}.astro`,
+      "<section />",
+    ]),
+  );
+
+  it("warns when the owner can add pages of a single kind", () => {
+    const report = check({ ...sections, "src/page-templates/index.ts": templates(1) });
+    const found = report.findings.filter((finding) => finding.rule === "one-page-template");
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toMatch(/4 sections of its own and one page template/);
+  });
+
+  it("leaves out the starter's sections, still as it wrote them", () => {
+    const starter = Object.entries(sections).map(([path, text]) => ({ path, template: text }));
+    const report = checkSite(site({ ...sections, "src/page-templates/index.ts": templates(1) }), {
+      starter,
+      git: false,
+    });
+    expect(report.findings.map((finding) => finding.rule)).not.toContain("one-page-template");
+  });
+
+  it("says nothing with several templates, or before the site has sections of its own", () => {
+    expect(
+      check({ ...sections, "src/page-templates/index.ts": templates(2) }).findings.map((finding) => finding.rule),
+    ).not.toContain("one-page-template");
+    expect(
+      check({ "src/components/Hero.astro": "<section />", "src/page-templates/index.ts": templates(1) }).findings.map(
+        (finding) => finding.rule,
+      ),
+    ).not.toContain("one-page-template");
+  });
+});
+
+describe("brim check: English words on a site in another language", () => {
+  const config = (locale: string) =>
+    `import { defineConfig } from "astro/config";\nexport default defineConfig({ i18n: { defaultLocale: "${locale}", locales: ["${locale}"] } });`;
+  const footer = (body: string) =>
+    ["---", 'import { Form, Listing, Newsletter } from "@brimsites/brimjs/components";', "---", body].join("\n");
+
+  it("warns about a sign-up, a form and a searchable list left in English", () => {
+    const report = check({
+      "astro.config.mjs": config("ro"),
+      "src/components/Footer.astro": footer(
+        [
+          '<Newsletter nodeId="newsletter" buttonText="Abonează-te" />',
+          '<Form nodeId="contact-form" fields={[]} />',
+          '<Listing nodeId="all" type="product" search />',
+        ].join("\n"),
+      ),
+    });
+    const found = report.findings.filter((finding) => finding.rule === "english-defaults");
+    expect(found.map((finding) => finding.line)).toEqual([4, 5, 6]);
+    expect(found[0]?.message).toMatch(
+      /^<Newsletter> leaves title, description, disclaimer, placeholder, successMessage/,
+    );
+    expect(found[0]?.message).toMatch(/"ro"/);
+  });
+
+  it("says nothing for an English site, texts given, a declared form or a list without search", () => {
+    const given = footer(
+      [
+        '<Newsletter nodeId="n" title="" description="" disclaimer="Fără spam." placeholder="email" buttonText="Da" successMessage="Mulțumim" errorMessage={error} />',
+        "<Form form={contact} />",
+        '<Listing nodeId="latest" type="article" limit={3} />',
+      ].join("\n"),
+    );
+    expect(check({ "astro.config.mjs": config("ro"), "src/components/Footer.astro": given }).findings).toEqual([]);
+    expect(
+      check({ "astro.config.mjs": config("en"), "src/components/Footer.astro": footer('<Newsletter nodeId="n" />') })
+        .findings,
+    ).toEqual([]);
+  });
+});

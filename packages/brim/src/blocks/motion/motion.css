@@ -1,0 +1,89 @@
+/*
+ * Motion's presets: the state an element starts from, and a transition to where the page puts it once
+ * `data-brim-motion-in` marks it in view. Only under `html.brim-motion` (scripts run) and for visitors who did not
+ * ask for less motion. The site changes the feel with --brim-motion-ease, -duration and -distance.
+ */
+@layer brim {
+  @media (prefers-reduced-motion: no-preference) {
+    html.brim-motion
+      :is([data-brim-motion]:not([data-stagger]), [data-brim-motion][data-stagger] > *):not(
+        [data-brim-motion="parallax"],
+        [data-brim-motion="count"]
+      ) {
+      transition:
+        opacity var(--brim-motion-duration, 700ms) var(--brim-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+        transform var(--brim-motion-duration, 700ms) var(--brim-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+        filter var(--brim-motion-duration, 700ms) var(--brim-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+        clip-path var(--brim-motion-duration, 700ms) var(--brim-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+      transition-delay: calc(
+        var(--brim-motion-delay, 0ms) + var(--brim-motion-stagger, 0ms) * var(--brim-motion-index, 0)
+      );
+    }
+
+    /* Where each preset starts from. */
+    html.brim-motion
+      [data-brim-motion]:not([data-stagger], [data-brim-motion="parallax"], [data-brim-motion="count"]):not(
+        [data-brim-motion-in]
+      ),
+    html.brim-motion
+      [data-brim-motion][data-stagger]:not([data-brim-motion="parallax"], [data-brim-motion="count"]):not(
+        [data-brim-motion-in]
+      )
+      > * {
+      opacity: 0;
+    }
+    html.brim-motion [data-brim-motion="rise"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="rise"][data-stagger]:not([data-brim-motion-in]) > * {
+      transform: translateY(var(--brim-motion-distance, 2rem));
+    }
+    html.brim-motion [data-brim-motion="drop"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="drop"][data-stagger]:not([data-brim-motion-in]) > * {
+      transform: translateY(calc(var(--brim-motion-distance, 2rem) * -1));
+    }
+    html.brim-motion [data-brim-motion="slide-left"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="slide-left"][data-stagger]:not([data-brim-motion-in]) > * {
+      transform: translateX(var(--brim-motion-distance, 2.5rem));
+    }
+    html.brim-motion [data-brim-motion="slide-right"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="slide-right"][data-stagger]:not([data-brim-motion-in]) > * {
+      transform: translateX(calc(var(--brim-motion-distance, 2.5rem) * -1));
+    }
+    html.brim-motion [data-brim-motion="zoom"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="zoom"][data-stagger]:not([data-brim-motion-in]) > * {
+      transform: scale(0.94);
+    }
+    html.brim-motion [data-brim-motion="blur"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="blur"][data-stagger]:not([data-brim-motion-in]) > * {
+      filter: blur(12px);
+    }
+    html.brim-motion [data-brim-motion="clip"]:not([data-brim-motion-in]):not([data-stagger]),
+    html.brim-motion [data-brim-motion="clip"][data-stagger]:not([data-brim-motion-in]) > * {
+      opacity: 1;
+      clip-path: inset(100% 0 0 0);
+    }
+    html.brim-motion [data-brim-motion="clip"][data-brim-motion-in]:not([data-stagger]),
+    html.brim-motion [data-brim-motion="clip"][data-stagger][data-brim-motion-in] > * {
+      clip-path: inset(0 0 0 0);
+    }
+
+    /* Parallax: drawn by the browser from the scroll where it can, by motion.client.ts elsewhere. */
+    html.brim-motion [data-brim-motion="parallax"] {
+      will-change: translate;
+    }
+    @supports (animation-timeline: view()) {
+      html.brim-motion [data-brim-motion="parallax"] {
+        animation: brim-motion-parallax linear both;
+        animation-timeline: view();
+      }
+    }
+  }
+
+  @keyframes brim-motion-parallax {
+    from {
+      translate: 0 calc(var(--brim-motion-distance, 4rem) * -1);
+    }
+    to {
+      translate: 0 var(--brim-motion-distance, 4rem);
+    }
+  }
+}

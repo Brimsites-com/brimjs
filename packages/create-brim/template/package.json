@@ -10,6 +10,7 @@
     "build": "astro build",
     "start": "brim start",
     "build:static": "BRIM_OUTPUT=static astro build",
+    "edit": "brim open",
     "brim": "brim"
   },
   "dependencies": {

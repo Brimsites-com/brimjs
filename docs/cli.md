@@ -19,7 +19,7 @@ Run them with `npx brim …` (or `pnpm brim …`) in the site's folder.
 | `brim content [path] [--json]` | What the owner saved on a page (`/` by default) and on the whole site |
 | `brim content --all [--json]` | Every place with saved content, with how many elements |
 | `brim media add <files…> [--item <type>/<id>]` | Upload pictures into the media library and print their addresses |
-| `brim open [email] [--page /path] [--url <site>]` | Open the editor in the browser, already signed in |
+| `brim open [email] [--page /path] [--url <site>]` | Open the editor in the browser, already signed in. On a site of this computer with no owner yet, it first makes one (the email given, else git's `user.email`) with no password to remember |
 | `brim info [--json]` | What the database holds: users, pages, items, media |
 | `brim start` | Run the built server: pages, `/admin` and forms, on `HOST` and `PORT` |
 

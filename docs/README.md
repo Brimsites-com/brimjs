@@ -15,6 +15,7 @@ These pages are the human documentation. The brimjs.org website renders them fro
 - [Components and nodeId](./components.md)
 - [Blocks](./blocks.md)
 - [Galleries and carousels](./galleries-and-carousels.md)
+- [Motion](./motion.md)
 - [Navigation](./navigation.md)
 - [Forms](./forms.md)
 - [Media](./media.md)

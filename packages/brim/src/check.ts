@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { isUnchanged, type StarterFile, starterManifest } from "./starter.ts";
 import { queryPathsInConfig, undeclaredQueryReads } from "./server/query-params.ts";
+import { METADATA_FIELDS } from "./content/item-fields.ts";
 
 /**
  * `brim check`: reads a site's source and reports what would make the owner's edits go wrong, without
@@ -35,7 +36,10 @@ export interface Finding {
     | "no-sharp"
     | "order-field"
     | "text-only-body"
-    | "undeclared-query";
+    | "undeclared-query"
+    | "field-kind"
+    | "one-page-template"
+    | "english-defaults";
   nodeId?: string;
   message: string;
 }
@@ -147,6 +151,14 @@ export function checkSite(siteFolder: string, options: CheckOptions = {}): Check
   findOrderFields(root, sourceFolder, add);
   findTextOnlyBodies(root, sourceFolder, add);
   findUndeclaredQueryReads(root, sourceFolder, add);
+  findFieldsOfTheWrongKind(root, sourceFolder, sources, add);
+  // The starter's own sections, still as it wrote them, are not the site's yet.
+  const fromStarter = new Set([
+    ...starterStructure,
+    ...findings.filter((finding) => finding.rule === "starter").map((finding) => finding.file),
+  ]);
+  findOnePageTemplate(root, sourceFolder, fromStarter, add);
+  findEnglishDefaults(root, sources, add);
   if (options.git !== false && !insideGit(root)) {
     add({
       file: ".",
@@ -542,6 +554,163 @@ function findTextOnlyBodies(root: string, sourceFolder: string, add: (finding: F
   }
 }
 
+/** Brim's standard fields that are not one of `<Field>`'s kinds (`published` is a date, so it is left out). */
+const STANDARD_TEXT_FIELDS: Record<string, string> = { title: "text", description: "text", image: "image" };
+
+/**
+ * The type of every field declared in src/content-types, by name: `{ name: "client", type: "text" }`. A name used by
+ * several types with different kinds keeps them all, so only a field no type could show as a `<Field>` is reported.
+ */
+function declaredFieldTypes(sourceFolder: string): Map<string, Set<string>> {
+  const types = new Map<string, Set<string>>();
+  const folder = join(sourceFolder, "content-types");
+  if (!existsSync(folder)) return types;
+  for (const path of listSources(folder, CODE_EXTENSIONS)) {
+    const text = readFileSync(path, "utf8");
+    for (const match of text.matchAll(/\bname\s*:\s*["'`]([A-Za-z_$][\w$]*)["'`]/g)) {
+      // The field's own object: back to the brace that opens it, on to the one that closes it.
+      const open = text.lastIndexOf("{", match.index);
+      const close = text.indexOf("}", match.index);
+      if (open === -1 || close === -1) continue;
+      const type = /\btype\s*:\s*["'`]([a-z-]+)["'`]/.exec(text.slice(open, close))?.[1];
+      if (!type) continue;
+      const name = match[1]!;
+      if (!types.has(name)) types.set(name, new Set());
+      types.get(name)!.add(type);
+    }
+  }
+  return types;
+}
+
+/**
+ * `<Field item={…} field="client" />` on a field that is text, rich text or a picture: Field shows dates, numbers,
+ * choices, yes/no, links and emails, and throws on anything else, so the page fails as soon as it is drawn.
+ * `<Text>`, `<RichText>` and `<Image>` with `item` and `field` show the others.
+ */
+function findFieldsOfTheWrongKind(
+  root: string,
+  sourceFolder: string,
+  sources: Map<string, Source>,
+  add: (finding: Finding) => void,
+): void {
+  const declared = declaredFieldTypes(sourceFolder);
+  for (const [file, source] of sources) {
+    for (const element of source.elements) {
+      // A Field of the site's own (imported from a file of the site) is not Brim's.
+      if (element.name !== "Field" || source.imports.has("Field")) continue;
+      const field = element.props.get("field");
+      if (!field) continue;
+      const kinds =
+        declared.get(field) ?? (STANDARD_TEXT_FIELDS[field] ? new Set([STANDARD_TEXT_FIELDS[field]]) : undefined);
+      if (!kinds || [...kinds].some((kind) => (METADATA_FIELDS as readonly string[]).includes(kind))) continue;
+      const kind = [...kinds][0]!;
+      const instead =
+        kind === "richtext"
+          ? "<RichText>"
+          : kind === "image"
+            ? "<Image bare>"
+            : kind === "blocks"
+              ? "<Blocks>"
+              : "<Text>";
+      add({
+        file,
+        line: element.line,
+        severity: "error",
+        rule: "field-kind",
+        ...(element.nodeId?.kind === "literal" && { nodeId: element.nodeId.value }),
+        message:
+          `<Field field="${field}"> shows a ${METADATA_FIELDS.join(", ")} field, and "${field}" is ${kind}: the page ` +
+          `fails when it is drawn. Use ${instead} with the same item and field instead`,
+      });
+    }
+  }
+}
+
+/**
+ * A site that wrote its own sections but still offers one page template: every page the owner adds in the editor
+ * looks the same, and none of the site's sections can be used on it. The design's kinds of pages (a service, a case
+ * study, a landing page with the site's sections) each want a template.
+ */
+function findOnePageTemplate(
+  root: string,
+  sourceFolder: string,
+  fromStarter: Set<string>,
+  add: (finding: Finding) => void,
+): void {
+  const index = join(sourceFolder, "page-templates", "index.ts");
+  const components = join(sourceFolder, "components");
+  if (!existsSync(index) || !existsSync(components)) return;
+  const templates = readFileSync(index, "utf8").match(/\bdefinePageTemplate\s*\(/g)?.length ?? 0;
+  const sections = readdirSync(components).filter(
+    (name) =>
+      name.endsWith(".astro") &&
+      !/^(Site)?(Header|Footer|Layout|Nav|Navbar|MobileMenu)\b/i.test(name) &&
+      !fromStarter.has(relative(root, join(components, name)).split(sep).join("/")),
+  );
+  if (templates > 1 || sections.length < 4) return;
+  add({
+    file: relative(root, index).split(sep).join("/"),
+    severity: "warning",
+    rule: "one-page-template",
+    message:
+      `the site has ${sections.length} sections of its own and ${templates === 1 ? "one page template" : "no page template"}: ` +
+      "every page the owner adds looks the same. Add a template for each kind of page in the design (a service, a " +
+      "case study, a landing page made of the site's sections), each with its own sections and starting texts",
+  });
+}
+
+/**
+ * The words visitors read that Brim's blocks write in English unless the site gives its own: a sign-up's title and
+ * button, a form's button and thanks, a list's search and pages. Only those a site usually leaves out are listed.
+ */
+const ENGLISH_DEFAULTS: Record<string, { props: string[]; when?: string[] }> = {
+  Newsletter: {
+    props: ["title", "description", "disclaimer", "placeholder", "buttonText", "successMessage", "errorMessage"],
+  },
+  Form: { props: ["buttonText", "successMessage"] },
+  Listing: { props: ["labels"], when: ["facets", "search", "pageSize"] },
+};
+
+/** The site's language from astro.config (`i18n.defaultLocale`); English when it says none. */
+function siteLanguage(root: string): string {
+  for (const name of ["astro.config.mjs", "astro.config.ts", "astro.config.js", "astro.config.mts"]) {
+    const path = join(root, name);
+    if (!existsSync(path)) continue;
+    return /\bdefaultLocale\s*:\s*["'`]([A-Za-z-]+)["'`]/.exec(readFileSync(path, "utf8"))?.[1] ?? "en";
+  }
+  return "en";
+}
+
+/**
+ * A site in another language that leaves a block's words to Brim: they come out in English ("Subscribe to our
+ * newsletter", "Send message", "Search") on a page in Romanian. Brim's own blocks only, never a `form={…}` declared
+ * with defineForm, whose texts are in src/forms.ts.
+ */
+function findEnglishDefaults(root: string, sources: Map<string, Source>, add: (finding: Finding) => void): void {
+  const language = siteLanguage(root);
+  if (language.toLowerCase().startsWith("en")) return;
+  for (const [file, source] of sources) {
+    for (const element of source.elements) {
+      const rule = ENGLISH_DEFAULTS[element.name];
+      if (!rule || source.imports.has(element.name)) continue;
+      if (element.name === "Form" && element.attributes.has("form")) continue;
+      if (rule.when && !rule.when.some((name) => element.attributes.has(name))) continue;
+      const missing = rule.props.filter((name) => !element.attributes.has(name));
+      if (missing.length === 0) continue;
+      add({
+        file,
+        line: element.line,
+        severity: "warning",
+        rule: "english-defaults",
+        ...(element.nodeId?.kind === "literal" && { nodeId: element.nodeId.value }),
+        message:
+          `<${element.name}> leaves ${missing.join(", ")} to Brim's English defaults, and the site is in ` +
+          `"${language}": write them in the site's language (an empty string hides a title or description)`,
+      });
+    }
+  }
+}
+
 /** A number field whose name says it orders items: `order`, `ordine`, `position`, `sort`, `rank`… */
 const ORDER_FIELD =
   /\{[^{}]*?\bname\s*:\s*["'`](order|ordine|ordinea|position|pozitie|poziție|sort|sort_order|rank|weight)["'`][^{}]*?\btype\s*:\s*["'`]number["'`][^{}]*\}|\{[^{}]*?\btype\s*:\s*["'`]number["'`][^{}]*?\bname\s*:\s*["'`](order|ordine|ordinea|position|pozitie|poziție|sort|sort_order|rank|weight)["'`][^{}]*\}/g;
@@ -836,6 +1005,8 @@ export interface Element {
   scope: "page" | "site" | "unknown";
   /** Attributes written as literal strings, passed down when the element is a local component. */
   props: Map<string, string>;
+  /** The name of every attribute written, whatever its value. */
+  attributes: Set<string>;
   /**
    * `item={item} field="title"`: the element shows that field of the item, which is where its value is kept. Two
    * elements with one nodeId bound to the same field (in the two branches of `a ? … : …`) are the same value.
@@ -1041,7 +1212,13 @@ function toElement(name: string, attributes: Map<string, Attribute>, line: numbe
     const value = literalOf(attribute);
     if (value !== undefined) props.set(key, value);
   }
-  const element: Element = { name, line, scope: scopeOf(name, attributes.get("scope")), props };
+  const element: Element = {
+    name,
+    line,
+    scope: scopeOf(name, attributes.get("scope")),
+    props,
+    attributes: new Set(attributes.keys()),
+  };
   const nodeId = attributes.get("nodeId");
   if (nodeId && nodeId.kind !== "bare") element.nodeId = nodeIdOf(nodeId);
   const item = attributes.get("item");

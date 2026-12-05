@@ -4,6 +4,26 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.5.0
+
+### Added
+
+- **`<Motion>`** brings movement to a site's design in code: `preset` fade, rise, drop, slide-left, slide-right,
+  zoom, blur or clip plays as the element scrolls into view; `stagger` moves its children one after the other;
+  `parallax` drifts with the scroll (drawn by the browser where it can) and `count` counts its number up from 0, written
+  as it was. It stands still in the editor and for visitors who asked for less motion, and without JavaScript the page
+  simply shows. `@brimsites/brimjs/client` gives the site's own scripts `inEditor()` and `prefersStill()`.
+- **`brim open` makes the owner of a new site**: on a site of this computer with no owner yet, it creates one from
+  the email given or git's `user.email`, with no password to remember, and signs them in. New sites run it as
+  `npm run edit`; `brim user add` takes git's email when none is given, and `--no-password`. On localhost the sign-in
+  form says how to get in with `npx brim open`.
+- **`brim check`** fails on a `<Field>` given a text, rich text or picture field (the page would fail when drawn),
+  warns when a site in another language leaves a `Newsletter`, `Form` or searchable `Listing` to Brim's English words,
+  and when a site with sections of its own offers a single page template.
+- **The starter** shows `<Motion>` in its hero and features and on the components page, and its notes for AI agents
+  say how to work from a reference site (every section and every movement), which pictures to use, that each kind
+  of page gets a template, to open the editor for the person at the end, and never to run `astro check`.
+
 ## 1.4.0
 
 ### Added

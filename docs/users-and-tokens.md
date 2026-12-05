@@ -19,7 +19,7 @@ There is no users screen in the editor. Owners run everything and editors run th
 
 | Command | What it does |
 | --- | --- |
-| `brim user add <email> [--role owner\|editor]` | Create a user; the password is asked for or read from stdin |
+| `brim user add [email] [--role owner\|editor] [--no-password]` | Create a user (git's `user.email` when none is given); the password is asked for or read from stdin, or with `--no-password` one nobody knows, for signing in with `brim open` or `brim user link` |
 | `brim user list [--json]` | Users with their role and tokens |
 | `brim user role <email> <role>` | Change a role; a site always keeps one owner |
 | `brim user link <email>` | A link that signs them in once, within two minutes |

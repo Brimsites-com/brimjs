@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -54,8 +55,13 @@ const USAGE = `Usage:
   brim open [email] [--page /path] [--url <site>]
                                                 Open the editor in the browser, already signed in (a one-time link),
                                                 on the dev server (http://localhost:4321) unless --url names the site.
-  brim user add <email> [--role <role>]         Create a user who can sign in at /admin.
-                                                The password is asked for, or read from stdin.
+                                                A site on this computer with no owner yet gets one first: the email
+                                                given, else git's user.email, with no password to remember.
+  brim user add [email] [--role <role>] [--no-password]
+                                                Create a user who can sign in at /admin (git's user.email when no
+                                                email is given). The password is asked for, or read from stdin;
+                                                --no-password makes one nobody knows, for signing in with
+                                                brim open or brim user link.
   brim user list [--json]                       List users with their role and number of tokens.
   brim user role <email> <role>                 Change a user's role: owner (everything) or editor (writes, publishes,
                                                 adds pages, reads forms).
@@ -85,8 +91,8 @@ async function main(args: string[]): Promise<void> {
   if (group === "media" && command === "add") return addMedia(args.slice(2), json);
   if (group === "open") return openEditor(args.slice(1));
   if (group === "seed") return seed(args.slice(1));
+  if (group === "user" && command === "add") return addUser(email ?? gitEmail(), args);
   if (!email) throw new Error(USAGE);
-  if (group === "user" && command === "add") return addUser(email, args);
   if (group === "user" && command === "role" && args[3]) return setRole(email, args[3]);
   if (group === "user" && command === "password") return setPassword(email);
   if (group === "user" && command === "link") return signInLink(email);
@@ -267,10 +273,11 @@ async function removeUser(email: string): Promise<void> {
   });
 }
 
-async function addUser(email: string, args: string[]): Promise<void> {
+async function addUser(email: string | undefined, args: string[]): Promise<void> {
+  if (!email) throw new Error("Name the user: npx brim user add you@example.com (git has no user.email to use).");
   const role = option(args, "--role") ?? "owner";
   if (!ROLES.includes(role as Role)) throw new Error(USAGE);
-  const password = await readPassword(); // betterleaks:allow
+  const password = args.includes("--no-password") ? unknownPassword() : await readPassword(); // betterleaks:allow
   await withSite(async ({ accounts }) => {
     const user = await accounts.createUser(email, password, role as Role);
     console.log(`Created ${user.role} ${user.email}.`);
@@ -347,8 +354,25 @@ async function openEditor(args: string[]): Promise<void> {
     (arg, index) => !arg.startsWith("--") && !["--page", "--url"].includes(args[index - 1] ?? ""),
   );
   await withSite(async ({ accounts }) => {
-    const email = given ?? (await accounts.listUsers()).find((user) => user.role === "owner")?.email;
-    if (!email) throw new Error("The site has no user yet: npx brim user add you@example.com, then npx brim open.");
+    const users = await accounts.listUsers();
+    let email = given ?? users.find((user) => user.role === "owner")?.email;
+    // A site on this computer that nobody can edit yet: its owner is made here, so whoever built it (often an AI
+    // agent) never invents an account and a password the person does not know. Never for a database elsewhere.
+    if (!users.some((user) => user.role === "owner") && isLocalSite(base) && localDatabase()) {
+      const owner = given ?? gitEmail();
+      if (!owner) {
+        throw new Error("The site has no owner yet: npx brim open you@example.com makes one and signs them in.");
+      }
+      if (!users.some((user) => user.email === owner.toLowerCase())) {
+        const user = await accounts.createUser(owner, unknownPassword(), "owner");
+        console.log(
+          `Created the owner ${user.email}, with no password to remember: npx brim open signs them in ` +
+            `(npx brim user password ${user.email} sets one).`,
+        );
+      }
+      email = owner;
+    }
+    if (!email) throw new Error("The site has no user yet: npx brim open you@example.com makes its owner.");
     const { token } = await accounts.createSignInToken(email);
     const editor = `/admin/edit${page === "/" ? "" : `/${page.replace(/^\/+/, "")}`}`;
     const link = `${base}/admin/api/session/link?token=${token}&to=${encodeURIComponent(editor)}`;
@@ -436,6 +460,28 @@ async function asSiteOwner(
       await accounts.revokeToken(owner.email, name);
     }
   });
+}
+
+/** git's user.email, the person working in this folder; undefined when git has none or is not installed. */
+function gitEmail(): string | undefined {
+  try {
+    return (
+      execFileSync("git", ["config", "user.email"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() ||
+      undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/** A password nobody is shown: the user signs in with a one-time link until they set their own. */
+function unknownPassword(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+/** Whether the site's database is a file on this computer (not the live site's). */
+function localDatabase(): boolean {
+  return resolveDatabase({}, process.cwd()).databaseUrl.startsWith("file:");
 }
 
 /** Hands an address to the system's browser; quietly does nothing where there is none (a server, a container). */

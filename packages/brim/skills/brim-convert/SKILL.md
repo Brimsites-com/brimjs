@@ -134,6 +134,12 @@ Work page by page and build after each one (`astro build` or the dev server): a 
    of logos is `variant="continuous"`. Pictures that change in one place (a hero) are a `Carousel` with `autoplay`
    whose slides the site's CSS stacks and fades on `[data-active]`, never several `Image`s animated in CSS: the
    owner could not see or order the hidden ones.
+5c. **Movement that hides content until a script shows it** (a reveal on scroll: `opacity: 0` with a class an
+   observer adds, AOS, a GSAP `from()`) becomes `<Motion preset="rise">` around the element, or
+   `<Motion preset="rise" stagger={90}>` around a list; parallax becomes `preset="parallax"` and a number that counts
+   up `preset="count"`. In the editor those scripts leave the owner's texts invisible; `Motion` stands still there and
+   for visitors who asked for less motion. Movement no preset gives stays in the site's script, started only when
+   `prefersStill()` from `@brimsites/brimjs/client` is false.
 6. **Forms.** A contact form becomes `<Form nodeId="contact-form" formName="Contact" />`; a newsletter sign-up
    becomes `Newsletter`. A form shown in more than one place (footer and contact page, a product's enquiry box on
    every product) is declared once in `src/forms.ts` with `defineForm({ key, name, fields, … })` and placed with

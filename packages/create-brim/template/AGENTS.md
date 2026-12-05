@@ -50,7 +50,15 @@ This is an Astro site made editable with Brim.js. Read `README.md` for the layou
   `width: "half"` for two fields on a row and `buttonClass` for the site's buttons; never a script that rearranges
   the form. A search of the site is a `<Search types={[…]} />` on a page of its own (`/search`).
 - Before saying a site is ready, run `npx brim check` and, with the dev server running, `npx brim check --content`
-  (values left from testing, unused categories, pages missing from the sitemap).
+  (values left from testing, unused categories, pages missing from the sitemap), then open every page in the
+  browser. Never run `astro check`: it stops to ask whether to install packages and waits for an answer forever.
+- `<Field>` shows a date, number, choice, yes/no, link or email field of an item. Its texts are
+  `<Text item={item} field="…">`, rich text `<RichText>`, pictures `<Image bare>`: a `<Field>` on a text field fails
+  the page.
+- Every word a visitor reads is in the site's language (`i18n.defaultLocale` in `astro.config.mjs`), including the
+  ones Brim's blocks write in English unless given: a `Newsletter`'s title, description, disclaimer, placeholder,
+  button and messages, a `Form`'s button and thanks, a searchable `Listing`'s `labels`. Pass them as props;
+  `npx brim check` lists those left out.
 - A list of items on a page (a catalog, a category's products, the latest articles) is a `<Listing>` with the
   site's markup as its child, never `getItems(…).map(…)`: the owner adds items straight into it, and its facets,
   search and pages stay in the address.
@@ -67,12 +75,53 @@ This is an Astro site made editable with Brim.js. Read `README.md` for the layou
   them. It belongs in an item's image field, or in an element's saved value. `npx brim check` warns about it, and
   about a picture in `public/` too large to send.
 
+## Design
+
+The site is judged by how it looks and moves the first time it is opened. Build it to look finished.
+
+- **A reference site.** Look at all of it before writing code, not only the first screen: scroll it to the end,
+  take a screenshot of every section, and write down for each one its layout, type sizes, colours and every movement
+  (what appears as it scrolls into view and how, what drifts with the scroll, what stays pinned, what rolls by
+  itself, what changes on hover, how one page gives way to the next). Build from that list, section by section and
+  movement by movement, then compare your page with the reference side by side.
+- **Someone else's work.** Never copy the texts, photos, logos or exact design of another site or of a paid template,
+  even "for a test". Build at once an original site with the same structure, rhythm and kind of motion, with a name
+  and texts of its own (invented when the person asks you to), and say so in one sentence; do not spend the
+  conversation arguing about it.
+- **Pictures.** Photos make a design: use real ones that their licence lets anyone use, also commercially (Unsplash,
+  Pexels), downloaded into the project, never linked from elsewhere: the design's own in `public/images/` (at most
+  2560 px wide), the items' in `seed/images/`. Pick them to fit the site's subject and to look like one set. Shapes
+  or gradients you generate are a last resort and look unfinished next to photos.
+- **Motion.** Movement is `<Motion>` from `@brimsites/brimjs/components`, around what moves:
+  `<Motion preset="rise">…</Motion>`, `<Motion as="ul" preset="rise" stagger={90}>` (children one after the other),
+  `<Motion preset="parallax" distance="5rem">` (drifts with the scroll), `<Motion as="span" preset="count">` (its
+  number counts up). Presets: fade, rise, drop, slide-left, slide-right, zoom, blur, clip, parallax, count, with
+  `delay`, `duration`, `distance` and `repeat`. It stands still in the editor, so the owner can click every word, and
+  for visitors who asked for less motion. A strip that rolls by itself (logos, words) is
+  `<Carousel variant="continuous">`; a page that fades into the next is `@view-transition { navigation: auto; }` in
+  `src/styles/global.css`. Never hide content with your own CSS until a script shows it: in the editor it stays
+  hidden. For movement no preset gives (a timeline tied to the scroll, springs), add the `motion` package (MIT; a
+  version published at least a day ago) in a component's `<script>`, and start it only when `prefersStill()` from
+  `@brimsites/brimjs/client` is false. Prefer it to GSAP, whose free licence leaves out products that compete with
+  Webflow's visual builder.
+- **Page templates.** The owner adds pages in the editor from the templates in `src/page-templates/`, so each kind
+  of page in the design gets one (a landing page made of the site's sections, a service, a case study, a team page…),
+  with its own sections and starting texts. One generic template means every new page looks the same. Build the
+  sections once in `src/components/` and use them in the fixed pages and the templates alike. A part repeated inside
+  the bodies of items (a pull quote, figures, a call to action) is a block of the site's own (`defineBlock` in
+  `src/blocks/index.ts`).
+
 ## Opening the editor
 
-When you finish something the person will edit, open the editor for them: `npx brim open` (with the dev server
-running; signs them in), or open `http://localhost:4321/admin/edit` in the app's browser. Every page has an "Edit
-this page" button for whoever may edit (on localhost, and online once signed in), and `?edit` after any address opens
-that page in the editor.
+When the site is ready to look at, start `npm run dev` and run `npx brim open` yourself, from the site's folder:
+it opens the editor in the person's browser, signed in. On a site that has no owner yet it first makes one from git's
+`user.email`, with no password to remember; when git has none, ask the person for their email and run
+`npx brim open <their email>`. Never make up an owner account or a password for them (`owner@….test`): they could
+not sign in. Every page has an "Edit this page" button for whoever may edit (on localhost, and online once signed
+in), and `?edit` after any address opens that page in the editor.
+
+Run commands yourself rather than asking the person to. When you do give them one, start it with
+`cd <the site's full path> &&`: `npx brim` only works from the site's folder.
 
 ## Passwords and access
 

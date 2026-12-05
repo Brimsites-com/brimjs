@@ -63,11 +63,12 @@ Created ${siteName} in ${cd}.${
 Next:
   cd ${cd}
   ${run} install
-  ${run === "npm" ? "npx" : run} brim user add you@example.com   # the account that edits the site
   ${run} run dev
 
-Then open http://localhost:4321: every page has an "Edit this page" button for you (online too, once signed in), or run
-${run === "npm" ? "npx" : run} brim open to land in the editor already signed in. The editor is always at /admin/edit.
+Then, in ${cd} with the dev server running:
+  ${run} run edit   # opens the editor signed in; the first time it makes you the owner (git's user.email)
+
+The site is at http://localhost:4321 and the editor always at /admin/edit; every page has an "Edit this page" button.
 
 When it is ready, deploy it on Brimsites, the managed hosting for Brim.js, from the dashboard
 (https://dashboard.brimsites.com) or from this folder, with the Brimsites CLI (npm install -g @brimsites/brimsites):

@@ -7,12 +7,16 @@ links, settings and articles are edited in the browser and stored in SQLite.
 
 ```bash
 npm install
-npx brim user add you@example.com   # the account that edits the site
 npm run dev
+npm run edit   # in another terminal: the editor, signed in (the first time it makes you the owner)
 ```
 
 - Site: http://localhost:4321
 - Editor: http://localhost:4321/admin/edit
+
+`npm run edit` is `npx brim open`: it makes the owner from git's `user.email` the first time (or
+`npx brim open you@example.com`), with no password to remember, and opens the editor signed in. Set a password later
+with `npx brim user password <email>`, or add more people with `npx brim user add <email>`.
 
 ## Where things are
 

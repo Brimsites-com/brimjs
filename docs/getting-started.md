@@ -35,16 +35,16 @@ npm create @brimsites/brim@latest my-site -- --name "Studio Nord" --lang en
 ```bash
 cd my-site
 npm install
-npx brim user add you@example.com   # the account that edits the site
 npm run dev
+npm run edit   # in another terminal: the editor, already signed in
 ```
 
 | Address | What it is |
 | --- | --- |
 | http://localhost:4321 | The site |
-| http://localhost:4321/admin/edit | The editor, for the user you just added |
+| http://localhost:4321/admin/edit | The editor |
 
-The password is asked for when you add the user, or read from stdin in scripts. With the dev server running, `npx brim open` opens the editor in your browser, already signed in.
+`npm run edit` runs `npx brim open`, which opens the editor in your browser already signed in. The first time, when the site has no owner, it makes one from git's `user.email` (or the email you give: `npx brim open you@example.com`) with no password to remember. Set one later with `npx brim user password <email>`; `npx brim user add <email>` adds more people, with a password asked for or read from stdin.
 
 ## Change something
 

@@ -167,6 +167,14 @@ export function Login({
     <form className="brim-login" onSubmit={submit}>
       <h1>{again ? "Sign in again" : "Sign in to edit"}</h1>
       {again && <p className="brim-login__note">You were signed out. Sign in to go on: nothing you changed is lost.</p>}
+      {!again && onThisComputer() && (
+        // On the dev server the site was often made by someone else (an AI agent): nobody knows a password yet, and
+        // the command signs its owner in, making that owner first when there is none.
+        <p className="brim-login__note">
+          On this computer, run <code>npx brim open</code> in the site's folder: it opens the editor signed in, with no
+          password.
+        </p>
+      )}
       <div className="field-group">
         <label className="field-label" htmlFor="brim-login-email">
           Email
@@ -230,6 +238,12 @@ export function Login({
       )}
     </form>
   );
+}
+
+/** The editor is open on the dev server, where `npx brim open` signs its owner in. */
+function onThisComputer(): boolean {
+  const host = location.hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
 }
 
 /**

@@ -1,0 +1,85 @@
+---
+import "./motion.css";
+
+/**
+ * Movement that comes with the page: an element (or, with `stagger`, each of its children one after the other) that
+ * appears as it scrolls into view, drifts with the scroll, or counts up to its number. The site's design, written in
+ * code; the owner edits what is inside as usual.
+ *
+ *   <Motion preset="rise"><Text nodeId="hero-title" as="h1">…</Text></Motion>
+ *   <Motion as="ul" preset="rise" stagger={90}>…</Motion>
+ *   <Motion preset="parallax" distance="6rem"><Image … /></Motion>
+ *   <Motion as="span" preset="count"><Text nodeId="stat-projects">120+</Text></Motion>
+ *
+ * In the editor nothing moves and nothing waits to appear, so the owner sees and clicks every word; a visitor who
+ * asked their system for less motion sees the page still. Without JavaScript everything simply shows.
+ * A strip that rolls by itself (logos, words) is `<Carousel variant="continuous">`, not a Motion.
+ */
+interface Props {
+  /**
+   * fade, rise (up from below), drop (down from above), slide-left (in from the right), slide-right (in from the
+   * left), zoom (grows into place), blur (comes into focus), clip (uncovered from the bottom), parallax (moves
+   * slower than the page while it scrolls) or count (a number in it counts up from 0).
+   */
+  preset?: "fade" | "rise" | "drop" | "slide-left" | "slide-right" | "zoom" | "blur" | "clip" | "parallax" | "count";
+  /** The element drawn: `div` unless the markup needs another (`section`, `ul`, `span`…). */
+  as?: string;
+  /** Milliseconds between children: each child moves in turn instead of the element as a whole. */
+  stagger?: number;
+  /** Milliseconds before it starts once in view. */
+  delay?: number;
+  /** Milliseconds it takes; 700 unless given (count: 1600). */
+  duration?: number;
+  /** How far it travels, as CSS (`2rem`, `40px`); for parallax, how far it drifts each way. */
+  distance?: string;
+  /** Moves again each time it comes into view, instead of once. */
+  repeat?: boolean;
+  [attribute: string]: unknown;
+}
+
+const {
+  preset = "rise",
+  as: Tag = "div",
+  stagger,
+  delay,
+  duration,
+  distance,
+  repeat = false,
+  style,
+  ...attributes
+} = Astro.props;
+
+const variables = [
+  delay !== undefined && `--brim-motion-delay:${Number(delay)}ms`,
+  duration !== undefined && `--brim-motion-duration:${Number(duration)}ms`,
+  stagger !== undefined && `--brim-motion-stagger:${Number(stagger)}ms`,
+  distance !== undefined && `--brim-motion-distance:${String(distance).replace(/[;{}]/g, "")}`,
+]
+  .filter(Boolean)
+  .join(";");
+const ownStyle = typeof style === "string" ? style : "";
+const motion = {
+  "data-brim-motion": preset,
+  ...(stagger !== undefined && { "data-stagger": "" }),
+  ...(repeat && { "data-repeat": "" }),
+  ...(duration !== undefined && { "data-duration": String(Number(duration)) }),
+};
+---
+
+<!--
+  Before the element is drawn, so it is hidden from the first paint and animates in instead of flashing. Only when
+  scripts run (without them the page shows as it is), and never inside the editor, where every word stays in sight.
+-->
+<script is:inline>
+  try {
+    if (!(self !== top && top.location.pathname.startsWith("/admin/edit")))
+      document.documentElement.classList.add("brim-motion");
+  } catch {}
+</script>
+<Tag {...attributes} {...motion} style={[ownStyle, variables].filter(Boolean).join(";") || undefined}>
+  <slot />
+</Tag>
+
+<script>
+  import "./motion.client.ts";
+</script>

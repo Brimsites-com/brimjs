@@ -1,7 +1,7 @@
 ---
-import { Icon, Text } from "@brimsites/brimjs/components";
+import { Icon, Motion, Text } from "@brimsites/brimjs/components";
 
-/** A row of short points, each with an icon the owner can change. */
+/** A row of short points, each with an icon the owner can change; they rise into view one after the other. */
 interface Props {
   id: string;
   title: string;
@@ -16,7 +16,7 @@ const { id, title, features } = Astro.props;
     <Text nodeId={`${id}-title`} as="h2">
       {title}
     </Text>
-    <div class="features">
+    <Motion class="features" preset="rise" stagger={120}>
       {features.map((feature, index) => (
         <article class="feature">
           <Icon nodeId={`${id}-${index + 1}-icon`} icon={feature.icon} class="feature__icon" />
@@ -26,7 +26,7 @@ const { id, title, features } = Astro.props;
           <Text nodeId={`${id}-${index + 1}-text`}>{feature.text}</Text>
         </article>
       ))}
-    </div>
+    </Motion>
   </div>
 </section>
 

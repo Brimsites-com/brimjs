@@ -12,6 +12,7 @@ import {
   Link,
   Listing,
   Map,
+  Motion,
   Newsletter,
   RichText,
   SocialMedia,
@@ -45,6 +46,7 @@ const photos = [
         <a href="#media">Images and video</a>
         <a href="#icons">Icons</a>
         <a href="#layout">Accordion and divider</a>
+        <a href="#motion">Motion</a>
         <a href="#content">Listing</a>
         <a href="#forms">Forms</a>
         <a href="#places">Map and social</a>
@@ -154,6 +156,33 @@ const photos = [
     </div>
   </section>
 
+  <section class="section" id="motion">
+    <div class="container stack">
+      <h2>Motion</h2>
+      <p class="lead">
+        Movement is the site's design, written in code: each preset plays as it scrolls into view, children one after
+        the other with stagger. In the editor everything stands still.
+      </p>
+      <div class="motion-demo">
+        {(["fade", "rise", "drop", "slide-left", "slide-right", "zoom", "blur", "clip"] as const).map(
+          (preset, index) => (
+            <Motion preset={preset} delay={index * 80} class="motion-demo__tile">
+              {preset}
+            </Motion>
+          ),
+        )}
+      </div>
+      <p class="motion-demo__stat">
+        <Motion as="span" preset="count">
+          <Text nodeId="demo-motion-count" as="span">
+            1.250+
+          </Text>
+        </Motion>
+        <span>sites counted up from 0</span>
+      </p>
+    </div>
+  </section>
+
   <section class="section" id="content">
     <div class="container">
       <h2>Listing</h2>
@@ -185,6 +214,33 @@ const photos = [
 </Site>
 
 <style>
+  .motion-demo {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 1rem;
+  }
+
+  .motion-demo :global(.motion-demo__tile) {
+    display: grid;
+    place-items: center;
+    min-height: 6rem;
+    border-radius: var(--site-radius);
+    background: var(--brim-theme-light1);
+    font-weight: 600;
+  }
+
+  .motion-demo__stat {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    font-size: 1.25rem;
+  }
+
+  .motion-demo__stat :global([data-brim-motion="count"]) {
+    font-size: 3rem;
+    font-weight: 700;
+  }
+
   .toc {
     display: flex;
     flex-wrap: wrap;
