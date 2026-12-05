@@ -1,0 +1,22 @@
+---
+import { RichText, Text } from "@brimsites/brimjs/components";
+import Site from "../layouts/Site.astro";
+---
+
+<!-- The form's consent box links here. The owner writes the policy in the editor. -->
+<Site title="Privacy" description="How this site handles what you send.">
+  <section class="section">
+    <div class="container stack">
+      <Text nodeId="privacy-title" as="h1">
+        Privacy
+      </Text>
+      <RichText nodeId="privacy-body">
+        <p>
+          What you send through the forms on this site is used only to answer you, and it is not shared with anyone
+          else.
+        </p>
+        <p>Write here who runs the site, what is collected, how long it is kept and how to ask for it to be deleted.</p>
+      </RichText>
+    </div>
+  </section>
+</Site>

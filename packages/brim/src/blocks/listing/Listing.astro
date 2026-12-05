@@ -41,6 +41,8 @@ const LABELS = {
  */
 interface Props {
   nodeId: string;
+  /** The site's class on the list's outer element, so its CSS (scoped styles too) lays the list out. */
+  class?: string;
   /** Key of the content type to list. */
   type: string;
   scope?: NodeScope;
@@ -142,6 +144,9 @@ async function referenceLabels(of: typeof type): Promise<Record<string, Record<s
 }
 const words = { ...LABELS, ...props.labels };
 const anchor = `listing-${nodeId}`;
+// The site's class, and the attribute Astro adds for the styles of the component that places the list.
+// (Astro writes an attribute both from a spread and from the element, so the class is not in the spread.)
+const scoped = Object.fromEntries(Object.entries(props).filter(([name]) => name.startsWith("data-astro-cid-")));
 const ownControls = typeof props.controls === "function";
 
 const showsText = props.text !== false && props.showDescription !== false;
@@ -190,7 +195,7 @@ const marker = Astro.locals.brim.marker("listing", nodeId, scope, {
 ---
 
 {state ? (
-  <div class="brim-listing-browser" id={anchor} {...marker}>
+  <div {...scoped} class:list={["brim-listing-browser", props.class]} id={anchor} {...marker}>
     {ownControls
       ? props.controls?.(state)
       : (state.searchable || state.facets.length > 0) && (
@@ -267,7 +272,8 @@ const marker = Astro.locals.brim.marker("listing", nodeId, scope, {
   </div>
 ) : (
   <div
-    class="brim-listing"
+    {...scoped}
+    class:list={["brim-listing", props.class]}
     data-variation={props.variation === "list" ? "list" : "grid"}
     data-aspect={props.imageAspectRatio}
     style={`--brim-listing-columns:${Number(props.columns) || 3};--brim-listing-gap:${Number(props.gap) || 24}px`}

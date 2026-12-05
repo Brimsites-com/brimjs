@@ -57,6 +57,8 @@ A catalog lets visitors narrow the list themselves. The `filter` of the code sti
 
 Everything goes through the page's address (`?brand=marazzi&q=oak&page=2`; `paramPrefix` for a page with several such listings). The page is drawn on the server with no script, and every state has an address to share.
 
+`class` styles the listing like any element (a scoped `<style>` reaches it). A card's texts come from its item, `<Text item={item} field="title">`: a word written into the card is the same on every card.
+
 Brim draws a form, a line with the count, the cards and the page links, as `.brim-listing-browser__*` classes. To write them yourself, pass `controls`: it receives the whole state (`items`, `total`, `facets` with their `options`, `query`, `page`, `pageCount`, `pageHref(n)`, `resetHref`, `otherParams`) and Brim draws only the items.
 
 ```astro

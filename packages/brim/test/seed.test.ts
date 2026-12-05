@@ -233,3 +233,19 @@ describe("brim seed and brim seed --export", () => {
     expect(isLocalSite("https://studionord.ro")).toBe(false);
   });
 });
+
+describe("brim seed: pictures named from the site's folder", () => {
+  it("reads seed/images/… as the seed folder's images/…", async () => {
+    const { fromSeedFolder } = await import("../src/seed-cli.ts");
+    const root = mkdtempSync(join(tmpdir(), "brim-seed-path-"));
+    const seed = join(root, "seed");
+    mkdirSync(join(seed, "images"), { recursive: true });
+    writeFileSync(join(seed, "images", "arc.jpg"), "x");
+    expect(fromSeedFolder(seed, "images/arc.jpg")).toBe("images/arc.jpg");
+    expect(fromSeedFolder(seed, "seed/images/arc.jpg")).toBe("images/arc.jpg");
+    expect(fromSeedFolder(seed, "./seed/images/arc.jpg")).toBe("images/arc.jpg");
+    // Missing either way, or not a local picture: left as written, so the error names what the seed says.
+    expect(fromSeedFolder(seed, "seed/images/none.jpg")).toBe("seed/images/none.jpg");
+    expect(fromSeedFolder(seed, "https://example.com/seed/a.jpg")).toBe("https://example.com/seed/a.jpg");
+  });
+});

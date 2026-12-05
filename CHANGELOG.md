@@ -4,6 +4,27 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.6.0
+
+### Added
+
+- **The documentation ships in the package**, in `node_modules/@brimsites/brimjs/docs/`, and the starter's notes for
+  AI agents send them there before Brim's source.
+- **`html.brim-motion` is set on every page** whose movement may play (not in the editor, not for visitors who asked
+  for less motion), not only on pages with a `<Motion>`: the site's own CSS animations hang on it.
+- **`<Listing class>`** styles a listing, scoped styles included.
+- **The starter** has a privacy page, linked from its footer, where the form's consent box already pointed, and turns
+  off Astro's dev toolbar. Its notes for AI agents use only the business's own photos, or ones whose licence clearly
+  allows it, and leave the other image places empty for the owner, never stock photos; and take card texts from the
+  items.
+
+### Fixed
+
+- **`brim seed` and `brim check --content`** make the owner of a new site on this computer, as `brim open` does,
+  instead of failing until the editor was opened once.
+- **Seed pictures** named from the site's folder (`seed/images/…`) are found.
+- **"Edit this page"** sits above Astro's dev toolbar when a site keeps it, no longer under it.
+
 ## 1.5.1
 
 ### Fixed

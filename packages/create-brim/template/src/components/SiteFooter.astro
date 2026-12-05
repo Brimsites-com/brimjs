@@ -10,7 +10,7 @@ const { email, phone } = await getSiteSettings(siteSettings);
 
 const groups = [
   { title: "Pages", items: pages.slice(0, 3) },
-  { title: "More", items: pages.slice(3) },
+  { title: "More", items: [...pages.slice(3), { label: "Privacy", href: "/privacy" }] },
 ];
 ---
 

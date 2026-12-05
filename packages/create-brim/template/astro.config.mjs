@@ -9,4 +9,6 @@ export default defineConfig({
   i18n: { defaultLocale: "{{lang}}", locales: ["{{lang}}"] },
   // Content types are declared in src/content-types/index.ts.
   integrations: [brim()],
+  // Astro's dev toolbar sits where Brim's "Edit this page" button is; turn it on here if you use it.
+  devToolbar: { enabled: false },
 });

@@ -76,6 +76,12 @@ const EMAILS_MODULE = "emails.ts";
 /** The site's own blocks for `blocks` fields: `export const blocks = [defineBlock({ … })]`. */
 const BLOCKS_MODULE = "blocks/index.ts";
 
+/** Sets `html.brim-motion` before the page is drawn; see the "astro:config:setup" hook. */
+function motionSwitch(editor: boolean): string {
+  const inEditor = editor ? '!(self!==top&&top.location.pathname.startsWith("/admin/edit"))&&' : "";
+  return `try{if(${inEditor}!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("brim-motion")}catch(e){}`;
+}
+
 export default function brim(options: BrimOptions = {}): AstroIntegration {
   let database: DatabaseConfig;
   /** How this run makes pages: live in dev, from the database per request on the server, or once in a static build. */
@@ -101,7 +107,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
   return {
     name: "brimjs",
     hooks: {
-      "astro:config:setup": ({ config, command, updateConfig, addMiddleware, injectRoute, logger }) => {
+      "astro:config:setup": ({ config, command, updateConfig, addMiddleware, injectRoute, injectScript, logger }) => {
         database = resolveDatabase(options, fileURLToPath(config.root));
         locales = localeConfig(config.i18n);
         mediaDirectory = new URL("uploads/", config.publicDir);
@@ -112,6 +118,10 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
         emailsFile = siteModule(config.srcDir, EMAILS_MODULE);
         blocksFile = siteModule(config.srcDir, BLOCKS_MODULE);
         mode = command === "dev" ? "dev" : resolveOutput(options);
+        // `html.brim-motion` on every page whose movement may play: scripts run, the page is not inside the editor,
+        // and the visitor did not ask for less motion. <Motion> and the site's own CSS animations play only under it.
+        // A static build has no editor to look for.
+        injectScript("head-inline", motionSwitch(mode !== "static"));
         // The site's address from its host when the code names none (`BRIM_SITE_URL`, e.g. its domain on Brimsites):
         // canonical links, the sitemap, feeds and shared pictures then name the address visitors use.
         const hostAddress = config.site ? undefined : siteAddress(process.env.BRIM_SITE_URL);

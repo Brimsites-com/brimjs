@@ -12,7 +12,9 @@ import "./motion.css";
  *   <Motion as="span" preset="count"><Text nodeId="stat-projects">120+</Text></Motion>
  *
  * In the editor nothing moves and nothing waits to appear, so the owner sees and clicks every word; a visitor who
- * asked their system for less motion sees the page still. Without JavaScript everything simply shows.
+ * asked their system for less motion sees the page still. Without JavaScript everything simply shows. All of it
+ * hangs on `html.brim-motion`, which Brim sets on every page whose movement may play: the site's own CSS animations
+ * use it too.
  * A strip that rolls by itself (logos, words) is `<Carousel variant="continuous">`, not a Motion.
  */
 interface Props {
@@ -66,16 +68,6 @@ const motion = {
 };
 ---
 
-<!--
-  Before the element is drawn, so it is hidden from the first paint and animates in instead of flashing. Only when
-  scripts run (without them the page shows as it is), and never inside the editor, where every word stays in sight.
--->
-<script is:inline>
-  try {
-    if (!(self !== top && top.location.pathname.startsWith("/admin/edit")))
-      document.documentElement.classList.add("brim-motion");
-  } catch {}
-</script>
 <Tag {...attributes} {...motion} style={[ownStyle, variables].filter(Boolean).join(";") || undefined}>
   <slot />
 </Tag>

@@ -47,6 +47,7 @@ The feel of the whole site is three CSS variables: `--brim-motion-ease`, `--brim
 - **The editor.** Inside the editor the element is drawn without its movement: nothing waits to appear.
 - **Visitors who asked for less motion** (`prefers-reduced-motion`) see the page still.
 - **No JavaScript.** Content is hidden before it appears only once a script has run, so a page without scripts shows everything.
+- **The site's own animations.** Everything hangs on the class `brim-motion` that Brim sets on `<html>` of every page, outside the editor and for visitors who did not ask for less motion. Start your own CSS animations under it too (`:root.brim-motion .marquee { animation: roll 30s linear infinite; }`) and they stop in the same places.
 - **Weight.** The presets are CSS; the script that starts them is small and is only on pages that use `<Motion>`. `parallax` is drawn by the browser from the scroll where it can (`animation-timeline: view()`), by the script elsewhere.
 
 ## Beyond the presets

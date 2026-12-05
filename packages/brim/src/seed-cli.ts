@@ -68,6 +68,17 @@ function isLocalFile(src: string): boolean {
   return !/^(\/|[a-z][a-z0-9+.-]*:)/i.test(src) && IMAGE_EXTENSIONS.has(extname(src).toLowerCase());
 }
 
+/**
+ * A picture named from the site's folder (`seed/images/arc.webp`, `./seed/images/arc.webp`) instead of from the seed
+ * folder (`images/arc.webp`): the same file, so it is read as the seed folder's own.
+ */
+export function fromSeedFolder(root: string, src: string): string {
+  if (!isLocalFile(src) || existsSync(join(root, src))) return src;
+  const prefix = new RegExp(`^(?:\\./)?${basename(root).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`);
+  const inside = src.replace(prefix, "");
+  return inside !== src && existsSync(join(root, inside)) ? inside : src;
+}
+
 /** Calls `change` on every `src` in a value (image fields, galleries, blocks, rich text) and keeps what it answers. */
 function mapSources(value: unknown, change: (src: string) => string): unknown {
   if (Array.isArray(value)) return value.map((entry) => mapSources(entry, change));
@@ -113,7 +124,10 @@ export interface SeedResult {
  */
 export async function runSeed(folder: string, target: SeedTarget, dryRun: boolean): Promise<SeedResult> {
   const root = resolve(folder);
-  const entries = await readSeed(root);
+  const entries = (await readSeed(root)).map((entry) => ({
+    ...entry,
+    data: mapSources(entry.data, (src) => fromSeedFolder(root, src)) as Record<string, unknown>,
+  }));
   for (const entry of entries) {
     mapSources(entry.data, (src) => {
       if (isLocalFile(src) && !existsSync(join(root, src))) throw new Error(`${folder}/${src} does not exist.`);

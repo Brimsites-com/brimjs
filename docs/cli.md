@@ -23,7 +23,7 @@ Run them with `npx brim …` (or `pnpm brim …`) in the site's folder.
 | `brim info [--json]` | What the database holds: users, pages, items, media |
 | `brim start` | Run the built server: pages, `/admin` and forms, on `HOST` and `PORT` |
 
-`brim seed` and `brim check --content` sign in to the local dev server by themselves; a site elsewhere needs `--url <site> --token <token>`. Users and tokens have [their own page](./users-and-tokens.md), and seeds are on [Starting content](./seed.md).
+`brim seed` and `brim check --content` sign in to the local dev server by themselves, making the owner first on a new site as `brim open` does; a site elsewhere needs `--url <site> --token <token>`. Users and tokens have [their own page](./users-and-tokens.md), and seeds are on [Starting content](./seed.md).
 
 ## brim check
 

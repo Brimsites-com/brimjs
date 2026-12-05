@@ -199,6 +199,7 @@ background:rgba(24,24,27,.86);color:#fff!important;font:600 14px/1 system-ui,-ap
 text-decoration:none!important;border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 30px rgba(0,0,0,.28),0 1px 2px rgba(0,0,0,.2);
 -webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);
 transform:translate(-50%,0);opacity:1;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s ease,background .15s ease}
+body:has(astro-dev-toolbar) [data-brim-edit-button]{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 [data-brim-edit-button]:hover{background:rgba(24,24,27,.96)}
 [data-brim-edit-button]:focus-visible{outline:2px solid #ff6928;outline-offset:3px}
 [data-brim-edit-button][data-hidden]{transform:translate(-50%,calc(100% + 40px));opacity:0;pointer-events:none}
@@ -208,7 +209,6 @@ transform:translate(-50%,0);opacity:1;transition:transform .28s cubic-bezier(.2,
 
 // Hidden while the page is read downwards; shown again when it is wanted.
 const EDIT_BUTTON_SCRIPT = `<script>(()=>{const b=document.querySelector("[data-brim-edit-button]");if(!b)return;
-const toolbar=document.querySelector("astro-dev-toolbar");if(toolbar)b.style.bottom="calc(64px + env(safe-area-inset-bottom,0px))";
 let last=scrollY,shown=true;const show=v=>{if(v===shown)return;shown=v;v?b.removeAttribute("data-hidden"):b.setAttribute("data-hidden","")};
 const atEnd=()=>innerHeight+scrollY>=document.documentElement.scrollHeight-80;
 addEventListener("scroll",()=>{const y=scrollY,d=y-last;if(Math.abs(d)<6)return;last=y;

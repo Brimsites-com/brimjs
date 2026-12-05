@@ -2,6 +2,9 @@
 
 This is an Astro site made editable with Brim.js. Read `README.md` for the layout of the project.
 
+Brim's documentation ships with it, in `node_modules/@brimsites/brimjs/docs/` (one file per topic: `motion.md`,
+`listing-and-search.md`, `seed.md`, `cli.md`…). Read the topic there before reading Brim's source.
+
 ## How content works
 
 - Every visible text, image, link and button is a Brim primitive or block with a stable `nodeId`
@@ -61,9 +64,12 @@ This is an Astro site made editable with Brim.js. Read `README.md` for the layou
   `npx brim check` lists those left out.
 - A list of items on a page (a catalog, a category's products, the latest articles) is a `<Listing>` with the
   site's markup as its child, never `getItems(…).map(…)`: the owner adds items straight into it, and its facets,
-  search and pages stay in the address.
+  search and pages stay in the address. Style it with `class` like any element. A card's texts come from the item
+  (`<Text item={item} field="title">`, `<Image bare item={item} field="image" …>`), never written into the card: a
+  word typed there is the same on every card and the owner cannot change it per item.
 - Starting items (products, articles, a vocabulary's terms) go in `seed/<type>.json` with pictures in
-  `seed/images/`, added with `npx brim seed` while the dev server runs (`--dry-run` first). It only adds what is
+  `seed/images/`, named in the JSON from that folder (`"images/sofa.jpg"`), added with `npx brim seed` while the
+  dev server runs (`--dry-run` first); it needs no owner signed in. It only adds what is
   missing and checks everything first; never write a seed script of your own. `npx brim seed --export` keeps
   content made in the editor as the starting content.
 - Lists the owner keeps (categories, brands, materials…) are vocabularies (`defineVocabulary` in
@@ -84,20 +90,23 @@ The site is judged by how it looks and moves the first time it is opened. Build 
   (what appears as it scrolls into view and how, what drifts with the scroll, what stays pinned, what rolls by
   itself, what changes on hover, how one page gives way to the next). Build from that list, section by section and
   movement by movement, then compare your page with the reference side by side.
-- **Someone else's work.** Never copy the texts, photos, logos or exact design of another site or of a paid template,
+- **Someone else's work.** Unless the site is the person's own, never copy the texts, photos, logos or exact design of another site or of a paid template,
   even "for a test". Build at once an original site with the same structure, rhythm and kind of motion, with a name
   and texts of its own (invented when the person asks you to), and say so in one sentence; do not spend the
   conversation arguing about it.
-- **Pictures.** Photos make a design: use real ones that their licence lets anyone use, also commercially (Unsplash,
-  Pexels), downloaded into the project, never linked from elsewhere: the design's own in `public/images/` (at most
-  2560 px wide), the items' in `seed/images/`. Pick them to fit the site's subject and to look like one set. Shapes
-  or gradients you generate are a last resort and look unfinished next to photos.
+- **Pictures.** Use the real photos of the business only: from the person's own site or files, or ones whose licence
+  clearly lets this site use them. Download them into the project, never link them from elsewhere: the design's own
+  in `public/images/` (at most 2560 px wide), the items' in `seed/images/`. Never stock photos (Unsplash, Pexels,
+  generated ones): a stranger's photo on a business site says something untrue about it. When no such photo exists,
+  or its licence is unclear, leave the place empty (`<Image nodeId="…" src="" alt="…">`): the editor shows a box the
+  owner fills with their own photo. Say in one sentence which places are waiting for photos.
 - **Motion.** Movement is `<Motion>` from `@brimsites/brimjs/components`, around what moves:
   `<Motion preset="rise">…</Motion>`, `<Motion as="ul" preset="rise" stagger={90}>` (children one after the other),
   `<Motion preset="parallax" distance="5rem">` (drifts with the scroll), `<Motion as="span" preset="count">` (its
   number counts up). Presets: fade, rise, drop, slide-left, slide-right, zoom, blur, clip, parallax, count, with
   `delay`, `duration`, `distance` and `repeat`. It stands still in the editor, so the owner can click every word, and
-  for visitors who asked for less motion. A strip that rolls by itself (logos, words) is
+  for visitors who asked for less motion. The site's own CSS animations hang on the same switch, `html.brim-motion`,
+  which Brim sets on every page whose movement may play (`:root.brim-motion .marquee { animation: … }`). A strip that rolls by itself (logos, words) is
   `<Carousel variant="continuous">`; a page that fades into the next is `@view-transition { navigation: auto; }` in
   `src/styles/global.css`. Never hide content with your own CSS until a script shows it: in the editor it stays
   hidden. For movement no preset gives (a timeline tied to the scroll, springs), add the `motion` package (MIT; a

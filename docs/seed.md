@@ -22,6 +22,8 @@ Each file in `seed/` is a list of items of the type it is named after, with pict
 [{ "title": "Ceramics", "slug": "ceramics", "data": { "image": { "src": "images/ceramics.webp", "alt": "Glazed tiles" } } }]
 ```
 
+A picture is named from `seed/`; `seed/images/ceramics.webp` is read as `images/ceramics.webp` too.
+
 ```json
 // seed/product.json
 [{ "title": "Marazzi Art", "slug": "marazzi-art", "data": { "category": "ceramics", "price": 120 } }]

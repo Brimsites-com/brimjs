@@ -269,12 +269,15 @@ describe("static build", () => {
 
     // Statistics are off without BRIM_GOOGLE_ANALYTICS_ID: no banner and no script.
     expect(html).not.toContain("brim-analytics");
-    // Search engines' structured data and Astro's prefetch are the only scripts; nothing of the editor's.
+    // Search engines' structured data, Astro's prefetch and the motion switch are the only scripts; nothing of the editor's.
+    const motion = html.match(/<script>try\{if\(!matchMedia[^<]*brim-motion[^<]*<\/script>/);
+    expect(motion?.[0]).not.toContain("admin");
     const prefetch = html.match(/<script type="module" src="(\/_astro\/page\.[^"]+\.js)"><\/script>/);
     expect(readFileSync(join(outDir, prefetch?.[1] ?? "missing"), "utf8")).toContain("prefetch");
     const scripts = html
       .replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, "")
-      .replace(prefetch?.[0] ?? "", "");
+      .replace(prefetch?.[0] ?? "", "")
+      .replace(motion?.[0] ?? "", "");
     expect(scripts).not.toContain("<script");
     expect(html).not.toContain("data-brim");
     expect(existsSync(join(outDir, "admin"))).toBe(false);

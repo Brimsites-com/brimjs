@@ -354,24 +354,8 @@ async function openEditor(args: string[]): Promise<void> {
     (arg, index) => !arg.startsWith("--") && !["--page", "--url"].includes(args[index - 1] ?? ""),
   );
   await withSite(async ({ accounts }) => {
-    const users = await accounts.listUsers();
-    let email = given ?? users.find((user) => user.role === "owner")?.email;
-    // A site on this computer that nobody can edit yet: its owner is made here, so whoever built it (often an AI
-    // agent) never invents an account and a password the person does not know. Never for a database elsewhere.
-    if (!users.some((user) => user.role === "owner") && isLocalSite(base) && localDatabase()) {
-      const owner = given ?? gitEmail();
-      if (!owner) {
-        throw new Error("The site has no owner yet: npx brim open you@example.com makes one and signs them in.");
-      }
-      if (!users.some((user) => user.email === owner.toLowerCase())) {
-        const user = await accounts.createUser(owner, unknownPassword(), "owner");
-        console.log(
-          `Created the owner ${user.email}, with no password to remember: npx brim open signs them in ` +
-            `(npx brim user password ${user.email} sets one).`,
-        );
-      }
-      email = owner;
-    }
+    const made = isLocalSite(base) && localDatabase() ? await localOwner(accounts, given) : undefined;
+    const email = made ?? given ?? (await accounts.listUsers()).find((user) => user.role === "owner")?.email;
     if (!email) throw new Error("The site has no user yet: npx brim open you@example.com makes its owner.");
     const { token } = await accounts.createSignInToken(email);
     const editor = `/admin/edit${page === "/" ? "" : `/${page.replace(/^\/+/, "")}`}`;
@@ -449,17 +433,37 @@ async function asSiteOwner(
     );
   }
   await withSite(async ({ accounts }) => {
-    const owner = (await accounts.listUsers()).find((user) => user.role === "owner");
-    if (!owner)
-      throw new Error(`The site has no owner yet: npx brim user add you@example.com, then npx brim ${command}.`);
+    // On this computer (checked above) a site nobody owns yet gets its owner, as with brim open, without a browser.
+    const email = await localOwner(accounts);
     const name = `brim ${command} ${Date.now()}`;
-    const created = await accounts.createToken(owner.email, name);
+    const created = await accounts.createToken(email, name);
     try {
       await work({ url, token: created });
     } finally {
-      await accounts.revokeToken(owner.email, name);
+      await accounts.revokeToken(email, name);
     }
   });
+}
+
+/**
+ * The owner of a site on this computer, made first when it has none: from the email given, else git's user.email,
+ * with a password nobody knows (brim open signs them in). Whoever builds the site, often an AI agent, never invents an
+ * account the person could not sign in to. Only for a local database; callers check that.
+ */
+async function localOwner(accounts: Brim["accounts"], given?: string): Promise<string> {
+  const users = await accounts.listUsers();
+  const owner = users.find((user) => user.role === "owner");
+  if (owner) return given ?? owner.email;
+  const email = given ?? gitEmail();
+  if (!email) throw new Error("The site has no owner yet: npx brim open you@example.com makes one and signs them in.");
+  if (!users.some((user) => user.email === email.toLowerCase())) {
+    const user = await accounts.createUser(email, unknownPassword(), "owner");
+    console.log(
+      `Created the owner ${user.email}, with no password to remember: npx brim open signs them in ` +
+        `(npx brim user password ${user.email} sets one).`,
+    );
+  }
+  return email;
 }
 
 /** git's user.email, the person working in this folder; undefined when git has none or is not installed. */
