@@ -1,11 +1,13 @@
 ---
+import config from "virtual:brim/config";
 import ConsentBanner from "./ConsentBanner.astro";
-import { measurementId } from "./consent.ts";
+import { countsVisit, measurementId } from "./consent.ts";
 
 /**
  * Visitor statistics with Google Analytics 4, for a site whose server has `BRIM_GOOGLE_ANALYTICS_ID`. Put it once in
  * the layout, at the end of `<body>`; without the variable it draws nothing. Nothing is asked of Google before the
- * visitor accepts, and whoever is signed in to the editor is never counted.
+ * visitor accepts, and whoever is signed in to the editor is not counted unless the config says so
+ * (`brim({ analytics: { countSignedIn: true } })`).
  *
  * The texts are the site's, in its language. An element with `data-cookie-settings` (written `hidden`, shown once there is
  * something to choose) opens the choice again: `<button type="button" data-cookie-settings hidden>Cookie settings</button>`.
@@ -39,7 +41,12 @@ function configuredId(): string | undefined {
   }
 }
 
-const id = Astro.locals.brim.editing ? undefined : configuredId();
+const counted = countsVisit({
+  mode: config.mode,
+  editing: Astro.locals.brim.editing,
+  countSignedIn: config.countSignedIn,
+});
+const id = counted ? configuredId() : undefined;
 ---
 
 {id && <ConsentBanner {...{ id, text, acceptText, rejectText, policyHref, policyText }} />}

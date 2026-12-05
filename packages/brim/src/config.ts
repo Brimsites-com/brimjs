@@ -195,6 +195,12 @@ export interface BrimOptions extends DatabaseOptions {
   /** How code blocks look: `theme` is the Shiki theme they are highlighted with (`github-dark` by default). */
   code?: { theme?: string };
   /**
+   * Who visitor statistics count. Whoever is signed in to the editor is left out by default, in `<Analytics>` and in
+   * the site's own scripts inside `<Tracking>`, so the owner's own visits are not counted. `countSignedIn: true` counts
+   * them too. The dev server never counts anyone.
+   */
+  analytics?: { countSignedIn?: boolean };
+  /**
    * Who the site is, set in code: its name, how page titles are written, what a page without its own
    * description or share image falls back to, its theme color and its favicon. See `IdentityOptions`.
    */

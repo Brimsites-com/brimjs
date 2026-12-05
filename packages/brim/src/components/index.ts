@@ -12,6 +12,7 @@ export { default as Gallery } from "../blocks/gallery/ImageGallery.astro";
 export { default as Listing } from "../blocks/listing/Listing.astro";
 export { default as Map } from "../blocks/map/Map.astro";
 export { default as Search } from "../blocks/search/Search.astro";
+export { default as Tracking } from "../blocks/analytics/Tracking.astro";
 export { default as Newsletter } from "../blocks/form/Newsletter.astro";
 export { default as SocialMedia } from "../blocks/social/SocialMedia.astro";
 export { default as Video } from "../blocks/video/Video.astro";

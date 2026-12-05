@@ -4,6 +4,15 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.4.0
+
+### Added
+
+- **`<Tracking>`** holds the site's own statistics and tracking scripts (Plausible, Umami, a pixel, a Tag Manager
+  container) and draws them for visitors only: not for whoever is signed in to the editor, never on the dev server.
+- **`brim({ analytics: { countSignedIn: true } })`** counts signed-in editors too, in `<Analytics>` and `<Tracking>`.
+  By default they are left out, as `<Analytics>` already did.
+
 ## 1.3.0
 
 ### Added

@@ -1,0 +1,24 @@
+---
+import config from "virtual:brim/config";
+import { countsVisit } from "./consent.ts";
+
+/**
+ * The site's own statistics and tracking scripts (Plausible, Umami, a pixel, a Tag Manager container…), drawn only
+ * for the visits that count: never on the dev server, and not for whoever is signed in to the editor unless the
+ * config says so (`brim({ analytics: { countSignedIn: true } })`).
+ *
+ *   <Tracking>
+ *     <script is:inline defer data-domain="example.com" src="https://plausible.io/js/script.js"></script>
+ *   </Tracking>
+ *
+ * It is decided when the page is drawn: a signed-in editor's pages are never kept in a host's cache, so a visitor
+ * never gets a page drawn without them, nor an editor one drawn with them.
+ */
+const counted = countsVisit({
+  mode: config.mode,
+  editing: Astro.locals.brim.editing,
+  countSignedIn: config.countSignedIn,
+});
+---
+
+{counted && <slot />}

@@ -161,6 +161,7 @@ export default function brim(options: BrimOptions = {}): AstroIntegration {
           brandColors,
           identity,
           codeTheme: options.code?.theme,
+          countSignedIn: options.analytics?.countSignedIn === true,
           // The public key only; BRIM_CAPTCHA_SECRET is read when the server starts.
           captcha: resolveCaptcha(options.forms?.captcha),
           query,

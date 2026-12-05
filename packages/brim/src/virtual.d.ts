@@ -22,6 +22,8 @@ declare module "virtual:brim/config" {
     brandColors: import("./config.ts").BrandColor[];
     /** The Shiki theme of code blocks (`brim({ code: { theme } })`); github-dark when unset. */
     codeTheme: string | undefined;
+    /** Whether visitor statistics count whoever is signed in to the editor (`brim({ analytics: { countSignedIn } })`). */
+    countSignedIn: boolean;
     /** Name, title template, fallbacks, theme color and favicon (the one named, or found in public/). */
     identity: import("./config.ts").SiteIdentity;
     contentTypes: import("./content/content-types.ts").ContentType[];

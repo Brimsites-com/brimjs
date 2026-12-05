@@ -49,3 +49,16 @@ export function measurementId(value: string | undefined): string | undefined {
   }
   return id;
 }
+
+/**
+ * Whether this page counts in visitor statistics: never on the dev server, and for whoever is signed in to the editor
+ * only when the site asks for it (`brim({ analytics: { countSignedIn: true } })`).
+ */
+export function countsVisit(page: {
+  mode: "dev" | "server" | "static";
+  editing: boolean;
+  countSignedIn: boolean;
+}): boolean {
+  if (page.mode === "dev") return false;
+  return !page.editing || page.countSignedIn;
+}

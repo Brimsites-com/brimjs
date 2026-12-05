@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONSENT_MAX_AGE,
+  countsVisit,
   deletions,
   isStatisticsCookie,
   measurementId,
@@ -37,5 +38,16 @@ describe("visitor statistics", () => {
     expect(deletions("_ga", "studio.example")).toContain("_ga=; Max-Age=0; Path=/; Domain=studio.example");
     for (const host of ["localhost", "127.0.0.1", "[::1]"])
       expect(deletions("_ga", host)).toEqual(["_ga=; Max-Age=0; Path=/"]);
+  });
+
+  it("counts visitors, leaves out whoever is signed in unless the site asks, and never counts the dev server", () => {
+    const page = (mode: "dev" | "server" | "static", editing: boolean, countSignedIn = false) =>
+      countsVisit({ mode, editing, countSignedIn });
+    expect(page("server", false)).toBe(true);
+    expect(page("static", false)).toBe(true);
+    expect(page("server", true)).toBe(false);
+    expect(page("server", true, true)).toBe(true);
+    expect(page("dev", true)).toBe(false);
+    expect(page("dev", true, true)).toBe(false);
   });
 });

@@ -42,11 +42,33 @@ import { Analytics } from "@brimsites/brimjs/components";
 <button type="button" data-cookie-settings hidden>Cookie settings</button>
 ```
 
-With `BRIM_GOOGLE_ANALYTICS_ID` (a Google Analytics 4 measurement id, `G-…`) in the server's environment, `<Analytics>` asks visitors once whether they accept statistics and loads Google Analytics only after they do. Without the variable it draws nothing, so a copy of the site for testing counts nobody. Whoever is signed in to the editor is never counted, nor is the dev server. A browser that sends Global Privacy Control is taken as a refusal.
+With `BRIM_GOOGLE_ANALYTICS_ID` (a Google Analytics 4 measurement id, `G-…`) in the server's environment, `<Analytics>` asks visitors once whether they accept statistics and loads Google Analytics only after they do. Without the variable it draws nothing, so a copy of the site for testing counts nobody. Whoever is signed in to the editor is not counted, nor is the dev server. A browser that sends Global Privacy Control is taken as a refusal.
 
 The texts are props (`text`, `acceptText`, `rejectText`, `policyText`), in the site's language; the look is your CSS on `.brim-consent`, `.brim-consent__text`, `.brim-consent__actions` and `.brim-consent__button`. An element with `data-cookie-settings`, written `hidden`, shows once there is something to choose and opens the choice again: the law asks that taking consent back is as easy as giving it. Say in your cookie policy that the site uses Google Analytics.
 
 Nothing is used for advertising. A choice is asked again after 180 days, and taking it back deletes the cookies.
+
+### Your own statistics scripts
+
+Put any other statistics or tracking script (Plausible, Umami, a pixel, a Tag Manager container) inside `<Tracking>`. It draws them for visitors only: not for whoever is signed in to the editor, and never on the dev server.
+
+```astro
+---
+import { Tracking } from "@brimsites/brimjs/components";
+---
+<Tracking>
+  <script is:inline defer data-domain="example.com" src="https://plausible.io/js/script.js"></script>
+</Tracking>
+```
+
+To count signed-in editors too, in `<Analytics>` and in `<Tracking>`:
+
+```js
+// astro.config.mjs
+brim({ analytics: { countSignedIn: true } });
+```
+
+The choice is made when the page is drawn on the server. A host that keeps pages in a CDN must send requests that carry the `brim_session` cookie straight to the server, as it already must for the Edit this page button. A static build has no one signed in, so it counts every visit.
 
 Cookies should stay on the host name they were set on, and the page asks for that. A Google tag that comes as a Tag Manager container configures itself and ignores the page: its cookies then land on the domain (`example.com`), which every site under it receives. Where that matters, such as a site on a domain shared with other people's sites, set the tag's `cookie_domain` to `none` in Google Tag Manager. The browser's console warns when the cookies are shared, in browsers that can tell.
 
