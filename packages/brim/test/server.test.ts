@@ -504,11 +504,35 @@ describe("built server", () => {
     expect(visitorPage).not.toContain("/admin/api/stats");
     // A signed-in editor opening a page gets the button; the same page in the editor's frame does not.
     const signedIn = await (await send("GET", "/about", undefined, { cookie, "sec-fetch-dest": "document" })).text();
-    expect(signedIn).toContain('<a href="/admin/edit/about" data-brim-edit-button');
+    expect(signedIn).toContain('<a href="/admin/edit/about" data-brim-edit-link');
     expect(signedIn).toContain("<span data-brim-edit-views hidden></span></a>");
     expect(signedIn).toContain('/admin/api/stats/page?days=30&path="+encodeURIComponent("/about")');
     const framed = await (await send("GET", "/about", undefined, { cookie, "sec-fetch-dest": "iframe" })).text();
     expect(framed).not.toContain("data-brim-edit-button");
+  });
+
+  it("shows on the edit button whether a page or item is public, with a menu to change it", async () => {
+    const open = (path: string) => send("GET", path, undefined, { cookie, "sec-fetch-dest": "document" });
+    const q = (value: object) => JSON.stringify(value).replaceAll('"', "&quot;");
+    // /about is private: the button turns red, says so, and its menu makes the page public.
+    const about = await (await open("/about")).text();
+    expect(about).toContain('<div data-brim-edit-button data-private><a href="/admin/edit/about" data-brim-edit-link');
+    expect(about).toContain(
+      `data-brim-edit-status data-target="${q({ kind: "page", path: "/about", visibility: "private" })}"`,
+    );
+    expect(about).toContain("<span>Private</span>");
+    expect(about).toContain("<span>Make Public</span>");
+    expect(about).toContain('"/admin/api/pages"');
+    // A private item changes the item.
+    const brim = await connect(databaseUrl);
+    const villa = (await brim.items.list("project")).find((item) => item.slug === "secret-villa")!;
+    const item = await (await open("/projects/secret-villa")).text();
+    expect(item).toContain(q({ kind: "item", id: villa.id, visibility: "private" }));
+    // A published page says Public, and offers to make it private.
+    const home = await (await open("/")).text();
+    expect(home).toContain('<div data-brim-edit-button><a href="/admin/edit" data-brim-edit-link');
+    expect(home).toContain("<span>Public</span>");
+    expect(home).toContain("<span>Make Private</span>");
   });
 
   it("signs in with a one-time link and opens the editor on the page it names, only inside the editor", async () => {

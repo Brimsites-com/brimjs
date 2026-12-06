@@ -4,6 +4,20 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.9.0
+
+### Added
+
+- **Who can see the page, on the Edit this page button.** On the live site the button now says, as the editor's bar
+  does, whether the page (or the item an item page shows) is **Public** or **Private**; a private one turns the
+  button a dark red, so it is not mistaken for what visitors see. For someone whose role may publish it opens a menu
+  that makes the page or item public or private on the spot.
+
+### Changed
+
+- Changing who can see a page through `PUT /admin/api/pages` needs the `publish` permission, as it already did for
+  items. Owners and editors have it.
+
 ## 1.8.1
 
 ### Changed

@@ -1086,8 +1086,10 @@ export function createAdminHandler(options: AdminOptions): AdminHandler {
     },
 
     "PUT /pages": async (request) => {
-      await allowed(request, "content");
+      const user = await allowed(request, "content");
       const body = await readJson(request);
+      // Who can see a page is publishing, like an item's (`PUT /items/visibility`).
+      if (body.visibility !== undefined) need(user, "publish");
       const path = pagePathOf(body);
       const seo = body.seo === undefined ? undefined : parseSeo(body.seo);
       // From the editor, SEO settings wait in the draft like the page's content; nothing else here is drafted.
