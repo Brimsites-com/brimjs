@@ -1,8 +1,17 @@
-import { CONSENT_KEY, type ConsentChoice, deletions, isStatisticsCookie, readChoice } from "./consent.ts";
+import {
+  asks,
+  CONSENT_KEY,
+  type ConsentChoice,
+  consentState,
+  deletions,
+  isStatisticsCookie,
+  readChoice,
+} from "./consent.ts";
 
 /**
  * Asks the visitor once, keeps the answer in their browser and loads Google Analytics only after they accept.
- * Nothing is used for advertising. Taking consent back deletes the cookies, whatever domain they were set on, and
+ * Nothing is used for advertising, except on a site that measures its ads (`<Analytics advertising>`): there,
+ * accepting also lets Google Ads see which visits came from an ad click and what they did, never to personalise ads. Taking consent back deletes the cookies, whatever domain they were set on, and
  * stops the counting at once.
  *
  * Cookies are asked to stay on this host name alone (`cookie_domain: none`). A Google tag made as a Tag Manager
@@ -26,8 +35,8 @@ function choice(): ConsentChoice | null {
   }
 }
 
-function keep(statistics: boolean): void {
-  unsaved = { statistics, at: Date.now() };
+function keep(statistics: boolean, advertising: boolean): void {
+  unsaved = { statistics, advertising, at: Date.now() };
   try {
     localStorage.setItem(CONSENT_KEY, JSON.stringify(unsaved));
   } catch {
@@ -44,15 +53,15 @@ function gtag(..._command: unknown[]): void {
   view.dataLayer.push(arguments);
 }
 
-function start(id: string): void {
+const loaded = () => document.querySelector("script[data-statistics]") !== null;
+
+function start(id: string, advertising: boolean): void {
   view[`ga-disable-${id}`] = false;
-  if (document.querySelector("script[data-statistics]")) return;
-  gtag("consent", "default", {
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    analytics_storage: "granted",
-  });
+  if (loaded()) {
+    gtag("consent", "update", consentState(true, advertising));
+    return;
+  }
+  gtag("consent", "default", consentState(true, advertising));
   gtag("js", new Date());
   gtag("config", id, {
     cookie_domain: "none",
@@ -69,6 +78,7 @@ function start(id: string): void {
 
 function stop(id: string): void {
   view[`ga-disable-${id}`] = true;
+  if (loaded()) gtag("consent", "update", consentState(false, false));
   for (const cookie of document.cookie.split("; ")) {
     const name = cookie.split("=")[0] ?? "";
     if (!isStatisticsCookie(name)) continue;
@@ -98,16 +108,17 @@ class BrimAnalytics extends HTMLElement {
     const id = this.dataset.id;
     const banner = this.querySelector<HTMLElement>(".brim-consent");
     if (!id || !banner) return;
+    const advertising = this.hasAttribute("data-advertising");
     const made = choice();
-    if (made?.statistics) start(id);
-    banner.hidden = made !== null || refusedByBrowser;
+    if (made?.statistics) start(id, advertising && made.advertising);
+    banner.hidden = refusedByBrowser || !asks(made, advertising);
 
     for (const button of banner.querySelectorAll<HTMLElement>("[data-consent]")) {
       button.addEventListener("click", () => {
         const accepted = button.dataset.consent === "accept";
-        keep(accepted);
+        keep(accepted, accepted && advertising);
         banner.hidden = true;
-        if (accepted) start(id);
+        if (accepted) start(id, advertising);
         else stop(id);
       });
     }

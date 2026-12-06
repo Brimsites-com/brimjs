@@ -9,6 +9,10 @@ import { countsVisit, measurementId } from "./consent.ts";
  * visitor accepts, and whoever is signed in to the editor is not counted unless the config says so
  * (`brim({ analytics: { countSignedIn: true } })`).
  *
+ * A site that advertises can measure what its ads bring (`advertising`): accepting then also lets Google Ads see which
+ * visits came from an ad click and what they did, for conversions imported from Google Analytics. Ads are never
+ * personalised. Visitors who accepted before are asked again, and the default text says so.
+ *
  * The texts are the site's, in its language. An element with `data-cookie-settings` (written `hidden`, shown once there is
  * something to choose) opens the choice again: `<button type="button" data-cookie-settings hidden>Cookie settings</button>`.
  */
@@ -19,10 +23,15 @@ interface Props {
   /** The page about cookies and privacy, linked after the text. */
   policyHref?: string;
   policyText?: string;
+  /** Also measure the site's Google Ads (conversions): say so in the text and in the cookie policy. */
+  advertising?: boolean;
 }
 
 const {
-  text = "We use cookies to count visits and see which pages help. They start only if you accept.",
+  advertising = false,
+  text = advertising
+    ? "We use cookies to count visits and to measure our ads. They start only if you accept."
+    : "We use cookies to count visits and see which pages help. They start only if you accept.",
   acceptText = "Accept",
   rejectText = "Reject",
   policyHref,
@@ -49,4 +58,4 @@ const counted = countsVisit({
 const id = counted ? configuredId() : undefined;
 ---
 
-{id && <ConsentBanner {...{ id, text, acceptText, rejectText, policyHref, policyText }} />}
+{id && <ConsentBanner {...{ id, text, acceptText, rejectText, policyHref, policyText, advertising }} />}

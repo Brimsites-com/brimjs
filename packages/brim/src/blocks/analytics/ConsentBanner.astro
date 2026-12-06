@@ -9,12 +9,13 @@ interface Props {
   rejectText: string;
   policyHref?: string | undefined;
   policyText: string;
+  advertising: boolean;
 }
 
-const { id, text, acceptText, rejectText, policyHref, policyText } = Astro.props;
+const { id, text, acceptText, rejectText, policyHref, policyText, advertising } = Astro.props;
 ---
 
-<brim-analytics data-id={id}>
+<brim-analytics data-id={id} data-advertising={advertising || undefined}>
   <section class="brim-consent" aria-label="Cookies" hidden>
     <p class="brim-consent__text">
       {text}

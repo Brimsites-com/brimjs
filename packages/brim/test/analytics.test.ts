@@ -6,6 +6,8 @@ import {
   isStatisticsCookie,
   measurementId,
   readChoice,
+  asks,
+  consentState,
 } from "../src/blocks/analytics/consent.ts";
 
 describe("visitor statistics", () => {
@@ -21,10 +23,32 @@ describe("visitor statistics", () => {
   it("keeps a choice for 180 days and asks again after that, or when it cannot be read", () => {
     const now = 1_800_000_000_000;
     const at = (made: number) => readChoice(JSON.stringify({ statistics: true, at: made }), now);
-    expect(at(now - 1000)).toEqual({ statistics: true, at: now - 1000 });
+    expect(at(now - 1000)).toEqual({ statistics: true, advertising: false, at: now - 1000 });
     expect(at(now - CONSENT_MAX_AGE)).toBeNull();
     expect(at(now + 1000)).toBeNull();
     for (const raw of [null, "", "{", "true", '{"statistics":"yes","at":1}']) expect(readChoice(raw, now)).toBeNull();
+  });
+
+  it("asks again a visitor who accepted statistics before the site measured its ads, and measures ads only then", () => {
+    const made = (statistics: boolean, advertising: boolean) => ({ statistics, advertising, at: 1 });
+    expect(asks(null, false)).toBe(true);
+    expect(asks(made(true, false), false)).toBe(false);
+    expect(asks(made(true, false), true)).toBe(true);
+    expect(asks(made(false, false), true)).toBe(false);
+    expect(asks(made(true, true), true)).toBe(false);
+    expect(consentState(true, false)).toEqual({
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "granted",
+    });
+    expect(consentState(true, true)).toMatchObject({
+      ad_storage: "granted",
+      ad_user_data: "granted",
+      ad_personalization: "denied",
+    });
+    expect(consentState(false, true)).toMatchObject({ ad_storage: "denied", analytics_storage: "denied" });
+    expect(isStatisticsCookie("_gcl_au")).toBe(true);
   });
 
   it("deletes its cookies on the host name alone and on every domain above it, where a tag may have set them", () => {

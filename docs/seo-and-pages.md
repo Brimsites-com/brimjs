@@ -48,6 +48,8 @@ The texts are props (`text`, `acceptText`, `rejectText`, `policyText`), in the s
 
 Nothing is used for advertising. A choice is asked again after 180 days, and taking it back deletes the cookies.
 
+A site that runs Google Ads can measure what its ads bring with `<Analytics advertising />`. Accepting then also grants `ad_storage` and `ad_user_data` in Google's consent mode, so Google Ads sees which visits came from an ad click and counts the key events you import from Google Analytics as conversions (Google Ads > Goals > Conversions > Import > Google Analytics 4, after linking the two). `ad_personalization` stays denied: no remarketing. Visitors who accepted statistics before are asked again, the default text mentions ads, and your cookie policy must say that the site uses Google Ads and its `_gcl_…` cookies.
+
 To read the numbers inside the editor (views of each page, a panel for the whole site), connect the property to Brim: [Statistics in the editor](./statistics.md).
 
 ### Your own statistics scripts

@@ -4,6 +4,16 @@ What changed in Brim.js, newest first. Versions are semantic: only a major versi
 and config, and says so here under **Changed**; a minor version adds, a patch version fixes. Database migrations are
 append-only.
 
+## 1.10.0
+
+### Added
+
+- **Measuring your ads.** `<Analytics advertising />` lets a site that runs Google Ads count conversions: when a
+  visitor accepts, Google's consent mode also grants `ad_storage` and `ad_user_data`, so key events imported from
+  Google Analytics count for the ad clicks that brought them. Ads are never personalised (`ad_personalization` stays
+  denied). Visitors who accepted statistics before are asked again, the default text mentions ads, and taking consent
+  back deletes the `_gcl_…` cookies too.
+
 ## 1.9.0
 
 ### Added

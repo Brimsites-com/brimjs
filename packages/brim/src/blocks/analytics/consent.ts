@@ -1,6 +1,8 @@
 /** A visitor's choice about statistics, kept in their browser. */
 export interface ConsentChoice {
   statistics: boolean;
+  /** Whether it also covered measuring the site's ads, on a site that asks for it. */
+  advertising: boolean;
   /** When it was made, in milliseconds. */
   at: number;
 }
@@ -14,15 +16,38 @@ export function readChoice(raw: string | null, now: number): ConsentChoice | nul
   try {
     const value = JSON.parse(raw ?? "null") as Partial<ConsentChoice> | null;
     if (typeof value?.statistics !== "boolean" || typeof value.at !== "number") return null;
-    return value.at > now || now - value.at >= CONSENT_MAX_AGE ? null : { statistics: value.statistics, at: value.at };
+    if (value.at > now || now - value.at >= CONSENT_MAX_AGE) return null;
+    return { statistics: value.statistics, advertising: value.advertising === true, at: value.at };
   } catch {
     return null;
   }
 }
 
-/** The cookies Google Analytics keeps: `_ga` and one `_ga_<id>` per measurement id. */
+/**
+ * Whether the visitor is asked (again): when they never chose, or when they accepted statistics before the site also
+ * measured its ads, which they have not been asked about.
+ */
+export function asks(made: ConsentChoice | null, advertising: boolean): boolean {
+  return made === null || (advertising && made.statistics && !made.advertising);
+}
+
+/**
+ * What Google's consent mode is told. Ads are measured (`ad_storage`, `ad_user_data`) only on a site that asks and
+ * for a visitor who accepted that; nothing is ever used to personalise ads.
+ */
+export function consentState(statistics: boolean, advertising: boolean): Record<string, "granted" | "denied"> {
+  const ads = statistics && advertising ? "granted" : "denied";
+  return {
+    ad_storage: ads,
+    ad_user_data: ads,
+    ad_personalization: "denied",
+    analytics_storage: statistics ? "granted" : "denied",
+  };
+}
+
+/** The cookies the Google tag keeps: `_ga` and one `_ga_<id>` per measurement id, and `_gcl_…` for ad clicks. */
 export function isStatisticsCookie(name: string): boolean {
-  return name === "_ga" || name.startsWith("_ga_");
+  return name === "_ga" || name.startsWith("_ga_") || name.startsWith("_gcl_");
 }
 
 /**
